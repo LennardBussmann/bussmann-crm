@@ -661,8 +661,15 @@ function projAmpel(p) {
 }
 /** Kurzinfo zur Maschine: Lager-Nr. oder „nicht im Lager“ mit Zustand/Baujahr/Stunden */
 const projMachineInfo = (p) => (p.used_id ? `Lager Nr. G-${p.used_id}` : ['Nicht im Lager', { vorfuehr: 'Vorführer', gebraucht: 'Gebraucht' }[p.zustand] || '', p.baujahr ? 'Bj. ' + p.baujahr : '', p.stunden != null ? p.stunden.toLocaleString('de-DE') + ' h' : '', p.bezug].filter(Boolean).join(' · '));
-const projCalc = (p) => ({ ...p, prob: PROJ_PROB[p.status] ?? 0, closed: PROJ_CLOSED.includes(p.status), ampel: projAmpel(p) });
-const PROJ_FIELDS = ['customer_id', 'kunde', 'ort', 'ansprech', 'telefon', 'brand', 'typ', 'modell', 'ausstattung', 'status', 'preis', 'angebot_vom', 'finanzierung', 'inzahlung', 'inz_wert', 'naechster', 'faellig', 'abschluss', 'liefer', 'user_id', 'notizen', 'used_id', 'zustand', 'baujahr', 'stunden', 'seriennr', 'ek', 'bezug'];
+/** Deckungsbeitrag: Angebot netto minus Kosten (Einstandspreis der Lagermaschine oder EK am Projekt) */
+function projDb(p) {
+  const um = p.used_id ? get('SELECT * FROM used_machines WHERE id=?', p.used_id) : null;
+  const cost = um ? usedCalc(um).cost_total : p.ek;
+  const db = p.preis != null && cost != null ? Math.round((p.preis - cost) * 100) / 100 : null;
+  return { cost, db, db_pct: db != null && p.preis ? Math.round((db / p.preis) * 1000) / 10 : null };
+}
+const projCalc = (p) => ({ ...p, ...projDb(p), prob: PROJ_PROB[p.status] ?? 0, closed: PROJ_CLOSED.includes(p.status), ampel: projAmpel(p) });
+const PROJ_FIELDS = ['customer_id', 'kunde', 'ort', 'ansprech', 'telefon', 'brand', 'typ', 'modell', 'ausstattung', 'status', 'preis', 'angebot_vom', 'finanzierung', 'inzahlung', 'inz_wert', 'naechster', 'faellig', 'abschluss', 'liefer', 'user_id', 'notizen', 'used_id', 'zustand', 'baujahr', 'stunden', 'seriennr', 'ek', 'bezug', 'db_ziel'];
 const projInt = (v) => { if (v == null || v === '') return null; const n = Number(String(v).replace(/[.\s]/g, '')); return Number.isInteger(n) && n >= 0 ? n : NaN; };
 function cleanProject(b, user) {
   const d = (v) => (U.isDate(v) ? v : null);
@@ -681,8 +688,10 @@ function cleanProject(b, user) {
     zustand: ['neu', 'vorfuehr', 'gebraucht'].includes(b.zustand) ? b.zustand : 'neu',
     baujahr: projInt(b.baujahr), stunden: projInt(b.stunden),
     seriennr: U.str(b.seriennr, 60) || '', ek: money(b.ek), bezug: U.str(b.bezug, 200) || '',
+    db_ziel: money(b.db_ziel),
   };
   if ([p.preis, p.inz_wert, p.ek].some(Number.isNaN)) return { error: 'Bitte Beträge als Zahl eingeben' };
+  if (Number.isNaN(p.db_ziel) || (p.db_ziel != null && (p.db_ziel < 0 || p.db_ziel >= 100))) return { error: 'Bitte den gewünschten Deckungsbeitrag in % zwischen 0 und 99 eingeben' };
   if (Number.isNaN(p.stunden)) return { error: 'Bitte die Betriebsstunden als ganze Zahl eingeben' };
   if (Number.isNaN(p.baujahr) || (p.baujahr != null && (p.baujahr < 1900 || p.baujahr > 2100))) return { error: 'Bitte ein gültiges Baujahr eingeben (z. B. 2021)' };
   if (!p.customer_id && !p.kunde) return { error: 'Bitte einen Kunden auswählen oder den Namen eintragen' };
@@ -801,7 +810,7 @@ footer { margin-top: 12px; color: #8a8d8e; font-size: 7.5pt; display: flex; just
 ${rows.map((p) => `<tr class="${p.status === 'Gewonnen' ? 'won' : p.status === 'Verloren' ? 'lost' : ''}"><td>${p.id}</td><td><b>${h(p.kunde_name)}</b><span class="m">${h(p.ort_name)}</span></td><td>${h(p.ansprech)}<span class="m">${h(p.telefon)}</span></td>
 <td><b>${h(p.brand)}</b> ${h([p.typ, p.modell].filter(Boolean).join(' '))}<span class="m">${h(projMachineInfo(p))}</span><span class="m">${h(p.ausstattung)}</span></td>
 <td>${h(p.status)}<span class="m">${p.finanzierung !== 'Offen' ? h(p.finanzierung) : ''}</span></td><td class="r">${Math.round(p.prob * 100)} %</td>
-<td class="r">${eur(p.preis)}${p.preis ? `<span class="m">gew. ${eur(p.preis * p.prob)}</span>` : ''}</td><td class="r">${eur(p.inz_wert)}<span class="m">${h(p.inzahlung)}</span></td>
+<td class="r">${eur(p.preis)}${p.preis ? `<span class="m">gew. ${eur(p.preis * p.prob)}</span>` : ''}${p.db != null ? `<span class="m">DB ${eur(p.db)} (${String(p.db_pct).replace('.', ',')} %)${p.db_ziel != null ? ' · Ziel ' + String(p.db_ziel).replace('.', ',') + ' %' : ''}</span>` : ''}</td><td class="r">${eur(p.inz_wert)}<span class="m">${h(p.inzahlung)}</span></td>
 <td>${h(p.naechster)}</td><td class="nowrap">${p.ampel ? `<span class="dot" style="background:${AMP[p.ampel]}"></span>` : ''}${de(p.faellig)}</td><td>${de(p.abschluss)}</td><td>${de(p.liefer)}</td><td>${h(p.user_name || '')}</td></tr>`).join('') || '<tr><td colspan="13">Keine Projekte für diesen Filter.</td></tr>'}
 </tbody></table>
 <footer><span>${h(Co.contactLine(C))}</span><span>Ampel: rot = Wiedervorlage überfällig · gelb = in 7 Tagen · grün = später</span></footer>
