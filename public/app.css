@@ -628,3 +628,7 @@ table.list.compact tr[data-abs] { cursor: pointer; }
 .af-row label.check { min-width: 210px; margin: 0; }
 .af-row .timesel .muted { display: none; }
 .af-row label.check { min-width: 200px; }
+
+/* Verkaufsprojekt: Maschine, die nicht im Lager ist */
+.pf-ext { background: #f7f7f7; border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; }
+#pf-db .pos { color: #3f6b22; } #pf-db .neg { color: #a51e24; }

@@ -1497,7 +1497,7 @@ function projRow(p, { showCust = true } = {}) {
     <td class="hide-m muted">${p.id}</td>
     ${showCust ? `<td class="hide-m"><b>${esc(p.kunde_name)}</b><div class="muted small">${esc(p.ort_name || '')}</div><div class="muted small hide-l-only">${esc(p.ansprech)}${p.telefon ? ' · ' + esc(p.telefon) : ''}</div></td>` : ''}
     <td class="hide-l">${esc(p.ansprech)}<div class="muted small">${esc(p.telefon)}</div></td>
-    <td>${showCust ? `<div class="show-m-only"><b>${esc(p.kunde_name)}</b> <span class="muted small">${esc(p.ort_name || '')}</span></div>` : ''}<span class="brand-tag">${esc(p.brand)}</span> ${esc([p.typ, p.modell].filter(Boolean).join(' '))}<div class="muted small">${esc(p.ausstattung)}</div><div class="show-m-only"><span class="pstat ${PROJ_STATUS_CLS[p.status] || ''}">${esc(p.status)}</span> ${p.preis ? eur0(p.preis) : ''}</div></td>
+    <td>${showCust ? `<div class="show-m-only"><b>${esc(p.kunde_name)}</b> <span class="muted small">${esc(p.ort_name || '')}</span></div>` : ''}<span class="brand-tag">${esc(p.brand)}</span> ${esc([p.typ, p.modell].filter(Boolean).join(' '))}<div class="muted small">${p.used_id ? `<span class="chip">${icon('tractor')} Lager G-${p.used_id}</span> ` : ''}${esc(p.ausstattung)}</div><div class="show-m-only"><span class="pstat ${PROJ_STATUS_CLS[p.status] || ''}">${esc(p.status)}</span> ${p.preis ? eur0(p.preis) : ''}</div></td>
     <td class="hide-m"><span class="pstat ${PROJ_STATUS_CLS[p.status] || ''}">${esc(p.status)}</span><div class="muted small">${Math.round(p.prob * 100)} %${p.finanzierung && p.finanzierung !== 'Offen' ? ' · ' + esc(p.finanzierung) : ''}</div></td>
     <td class="nowrap">${ampel(p)} ${deDate(p.faellig)}<div class="muted small hide-m wrap">${esc(p.naechster)}</div></td>
     <td class="num nowrap hide-m">${eur0(p.preis)}${p.preis ? `<div class="muted small">${eur0(brutto(p.preis))} brutto</div><div class="muted small">gew. ${eur0(p.preis * p.prob)}</div>` : ''}</td>
@@ -1582,6 +1582,16 @@ async function openProjectForm(p, onSaved) {
       <div class="field"><label>Maschinentyp</label><input type="text" name="typ" list="pf-types" value="${esc(p.typ || '')}"><datalist id="pf-types"></datalist></div>
       <div class="field"><label>Modell</label><input type="text" name="modell" value="${esc(p.modell || '')}" placeholder="z. B. 1390, 4080T"></div>
       <div class="field"><label>Ausstattung / Anbaugeräte</label><input type="text" name="ausstattung" value="${esc(p.ausstattung || '')}"></div>
+      <input type="hidden" name="used_id" value="${p.used_id || ''}"><div class="full" id="pf-used"></div>
+      <div class="full form-grid pf-ext" id="pf-ext">
+        <div class="full small muted">Maschine ist <b>nicht im Lager</b> (z. B. beim Hersteller bestellen, Händlerware, Kommission). Diese Angaben kommen ins Angebot und bei „Gewonnen“ in den Verkauf.</div>
+        <div class="field"><label>Zustand</label><select name="zustand">${Object.entries({ neu: 'Neumaschine', vorfuehr: 'Vorführmaschine', gebraucht: 'Gebrauchtmaschine' }).map(([k, v]) => `<option value="${k}" ${(p.zustand || 'neu') === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
+        <div class="field"><label>Bezug / Lieferant</label><input type="text" name="bezug" value="${esc(p.bezug || '')}" placeholder="z. B. Werksbestellung, Händler Meyer"></div>
+        <div class="field pf-used-only"><label>Baujahr</label><input type="text" inputmode="numeric" name="baujahr" value="${esc(p.baujahr ?? '')}" placeholder="z. B. 2021"></div>
+        <div class="field pf-used-only"><label>Betriebsstunden</label><input type="text" inputmode="numeric" name="stunden" value="${esc(p.stunden ?? '')}"></div>
+        <div class="field"><label>Seriennummer</label><input type="text" name="seriennr" value="${esc(p.seriennr || '')}"></div>
+        <div class="field"><label>Einkaufspreis netto <span class="muted">(voraussichtlich)</span></label><div class="money"><input type="text" inputmode="decimal" name="ek" value="${money(p.ek)}" placeholder="0,00"><span>€</span></div><div class="small muted" id="pf-db"></div></div>
+      </div>
       <div class="sec full">Angebot</div>
       <div class="field"><label>Status <span class="muted" id="pf-prob"></span></label>${sel('status', meta.statuses.map((s) => s[0]), p.status || 'Lead / Interesse')}</div>
       <div class="field"><label>Angebot netto</label><div class="money"><input type="text" inputmode="decimal" name="preis" value="${money(p.preis)}" placeholder="0,00"><span>€</span></div></div>
@@ -1589,6 +1599,7 @@ async function openProjectForm(p, onSaved) {
       <div class="field"><label>Finanzierung</label>${sel('finanzierung', meta.financing, p.finanzierung || 'Offen')}</div>
       <div class="field"><label>Inzahlungnahme</label><input type="text" name="inzahlung" value="${esc(p.inzahlung || '')}" placeholder="Maschine, Baujahr"></div>
       <div class="field"><label>Wert Inzahlungnahme</label><div class="money"><input type="text" inputmode="decimal" name="inz_wert" value="${money(p.inz_wert)}" placeholder="0,00"><span>€</span></div></div>
+      ${can('gebrauchte') ? '<div class="full" id="pf-offers"></div>' : ''}
       <div class="sec full">Termine</div>
       <div class="field full"><label>Nächster Schritt</label><input type="text" name="naechster" value="${esc(p.naechster || '')}" placeholder="z. B. Vorführung vereinbaren, Angebot nachfassen"></div>
       <div class="field"><label>Wiedervorlage am <span class="muted">(kommt als Aufgabe in den Kalender)</span></label><input type="date" name="faellig" value="${esc(p.faellig || '')}"></div>
@@ -1597,7 +1608,6 @@ async function openProjectForm(p, onSaved) {
       <div class="field"><label>Liefertermin</label><input type="date" name="liefer" value="${esc(p.liefer || '')}"></div>
       <div class="field full"><label>Notizen</label><textarea name="notizen" rows="3">${esc(p.notizen || '')}</textarea></div>
       <div class="full" id="pf-won"></div>
-      ${isEdit ? `<input type="hidden" name="used_id" value="${p.used_id || ''}"><div class="full" id="pf-used"></div>` : ''}
     </div></form>`,
     foot: `<span class="left">${isEdit ? `<button class="btn danger" id="pf-del">${icon('trash')} Löschen</button>` : ''}</span><button class="btn" data-close>Abbrechen</button><button class="btn primary" id="pf-save">Speichern</button>`,
   });
@@ -1630,14 +1640,30 @@ async function openProjectForm(p, onSaved) {
     $('#pf-won', md.el).innerHTML = f.status.value === 'Gewonnen'
       ? (p.sale_id
         ? `<div class="callout ok">${icon('check')} Gewonnen – steht unter „Verkäufe“. <button type="button" class="btn sm primary" id="pf-sale" style="margin-left:8px">${icon('euro')} Verkauf öffnen</button><div class="small muted" style="margin-top:6px">Dort noch den Einkaufspreis eintragen, damit der Deckungsbeitrag berechnet wird.</div></div>`
-        : `<div class="callout ok">${icon('check')} Beim Speichern wird der Verkauf automatisch unter „Verkäufe“ eingetragen${f.inzahlung.value || f.inz_wert.value ? ', die Inzahlungnahme als Einkauf (Lager)' : ''}${picker.get() ? ' und die Maschine beim Kunden' : ''}. Danach dort nur noch den Einkaufspreis ergänzen.</div>`)
+        : `<div class="callout ok">${icon('check')} Beim Speichern wird der Verkauf automatisch unter „Verkäufe“ eingetragen${f.inzahlung.value || f.inz_wert.value ? ', die Inzahlungnahme als Einkauf (Lager)' : ''}${picker.get() ? ' und die Maschine beim Kunden' : ''}. ${f.used_id.value || parseEur(f.ek.value) != null ? '' : 'Danach dort nur noch den Einkaufspreis ergänzen.'}</div>`)
       : (p.sale_id ? `<div class="callout warn">${icon('info')} Wenn das Projekt nicht mehr „Gewonnen“ ist, wird der automatisch angelegte Verkauf wieder entfernt.</div>` : '');
     const s1 = $('#pf-sale', md.el);
     if (s1 && !can('verkaeufe')) s1.remove();
     else if (s1) s1.onclick = async () => { md.close(); openSaleForm(await api('/sales/' + p.sale_id), onSaved); };
   };
   f.status.onchange = upd; upd();
+  const extUpd = () => {
+    const linked = !!f.used_id.value;
+    $('#pf-ext', md.el).style.display = linked ? 'none' : '';
+    $$('.pf-used-only', md.el).forEach((el) => { el.style.display = f.zustand.value === 'neu' ? 'none' : ''; });
+    const pr = parseEur(f.preis.value); const ek = parseEur(f.ek.value);
+    $('#pf-db', md.el).innerHTML = pr != null && ek != null ? `Deckungsbeitrag <b class="${pr - ek < 0 ? 'neg' : 'pos'}">${eur2(pr - ek)} €</b>${pr ? ` (${Math.round(((pr - ek) / pr) * 100)} %)` : ''}` : '';
+  };
+  f.zustand.onchange = extUpd; f.ek.oninput = extUpd; f.preis.addEventListener('input', extUpd);
+  const pickStock = async () => {
+    const d = await api('/used');
+    const list = d.rows.filter((m) => m.status !== 'verkauft');
+    const pm = modal({ title: 'Maschine aus dem Lager', body: list.length ? `<div class="pick-list">${list.map((m) => `<button type="button" class="pick-row" data-m="${m.id}">${thumb(m.photo_id, 'thumb sm')}<span class="grow"><b>${esc(m.title)}</b><span class="muted small"> ${esc(usedSpecs(m))}</span></span><b>${m.asking_price != null ? eur(m.asking_price) : ''}</b></button>`).join('')}</div>` : '<div class="empty">Keine Maschine im Lager.</div>' });
+    $$('[data-m]', pm.el).forEach((b) => b.onclick = () => { pm.close(); takeStock(list.find((m) => m.id === Number(b.dataset.m))); });
+  };
+  let takeStock = () => {};
   const drawUsed = () => {
+    extUpd();
     const box = $('#pf-used', md.el); if (!box || !can('gebrauchte')) return;
     const u = p.used; const s = p.search; const closed = ['Gewonnen', 'Verloren'].includes(p.status);
     const others = s ? s.matches.filter((m) => !u || m.id !== u.id) : [];
@@ -1649,11 +1675,16 @@ async function openProjectForm(p, onSaved) {
         + (others.length ? `<div class="small" style="margin-top:6px">${u ? 'Weitere passende Maschinen' : 'Passt aus dem Lager'}:</div>${others.map((m) => `<div class="match-row">${thumb(m.photo_id, 'thumb sm')}<div class="grow"><a href="#/gebrauchte/${m.id}">${esc(m.title)}</a> <span class="muted small">${esc(usedSpecs(m))}</span>${m.asking_price != null ? ' · <b>' + eur(m.asking_price) + '</b>' : ''}</div><button type="button" class="btn sm primary" data-take="${m.id}">Diese anbieten</button></div>`).join('')}`
           : (s.status === 'offen' && !u ? '<div class="small" style="margin-top:4px">Im Moment passt nichts aus dem Lager – sobald etwas reinkommt, bekommt der Verkäufer eine Aufgabe.</div>' : ''))
         + (s.status === 'offen' ? `<div class="small" style="margin-top:8px">Im Internet suchen: ${portalLinks(s)}</div>` : '') + '</div>';
-    } else if (!u && !closed) {
-      h += `<div class="callout info">${icon('info')} Noch keine Maschine aus dem Lager ausgewählt. <button type="button" class="btn sm primary" id="pf-snew" style="margin-left:6px">${icon('search')} Im Lager suchen</button><div class="small muted" style="margin-top:4px">Legt einen Suchauftrag mit Maschinenart, Marke und Preis aus diesem Projekt an und zeigt passende Maschinen aus dem Lager.</div></div>`;
-    } else if (!u) h = '';
+    }
+    if (!u && !closed) {
+      h += `<div class="callout info">${icon('info')} Keine Maschine aus dem Lager verknüpft – du kannst sie trotzdem anbieten, trag die Angaben einfach unten ein.
+        <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn sm" id="pf-spick">${icon('tractor')} Aus dem Lager wählen</button>${isEdit && !s ? `<button type="button" class="btn sm" id="pf-snew">${icon('search')} Suchauftrag anlegen</button>` : ''}</div>
+        ${isEdit && !s ? '<div class="small muted" style="margin-top:4px">Suchauftrag: übernimmt Maschinenart, Marke und Preis und meldet sich, sobald eine passende Maschine ins Lager kommt.</div>' : ''}</div>`;
+    } else if (!u && !s) h = '';
     box.innerHTML = h;
     const take = (m) => { f.used_id.value = m ? m.id : ''; p.used = m; if (m && !parseEur(f.preis.value) && m.asking_price != null) f.preis.value = eur2(m.asking_price); drawUsed(); if (m) toast('Verknüpft – zum Übernehmen „Speichern“'); };
+    takeStock = take;
+    const sp = $('#pf-spick', box); if (sp) sp.onclick = pickStock;
     const un = $('#pf-unlink', box); if (un) un.onclick = () => take(null);
     $$('[data-take]', box).forEach((b) => b.onclick = () => take(s.matches.find((m) => m.id === Number(b.dataset.take))));
     const so = $('#pf-sopen', box); if (so) so.onclick = async () => openSearchForm(await api('/searches/' + s.id), async () => { const x = await api('/projects/' + p.id); p.search = x.search; drawUsed(); });
@@ -1749,15 +1780,37 @@ async function openProjectForm(p, onSaved) {
   drop.ondragleave = () => drop.classList.remove('over');
   drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove('over'); handleOffer(e.dataTransfer.files[0]); };
 
-  $('#pf-save', md.el).onclick = async () => {
+  const saveProject = async () => {
     const body = { ...formData(f), customer_id: picker.get(), offer_file: offerFile };
-    if (!body.brand.trim()) { toast('Bitte die Marke auswählen', true); bSel.focus(); return; }
+    if (!body.brand.trim()) { toast('Bitte die Marke auswählen', true); bSel.focus(); return null; }
     localStorage.setItem('pBrand', body.brand);
+    const id = isEdit ? (await api('/projects/' + p.id, { method: 'PUT', body }), p.id) : (await api('/projects', { method: 'POST', body })).id;
+    projMeta = null;
+    return { id, body };
+  };
+  const ob = $('#pf-offers', md.el);
+  if (ob) {
+    const list = p.offers || [];
+    ob.innerHTML = `<div class="callout info">${icon('file')} <b>Angebot als PDF</b> – auf dem Briefpapier, mit Kunde, Maschine und Preis aus diesem Projekt.
+      ${list.length ? `<div style="margin-top:6px">${list.map((o) => `<div class="small"><a href="#" data-oid="${o.id}">Nr. ${esc(o.number)} vom ${deDate(o.date)}</a> · ${eur2(o.net)} € netto · ${esc(OFFER_STATUS[o.status] || o.status)} · <a href="/api/offers/${o.id}/pdf" target="_blank" rel="noopener">PDF</a></div>`).join('')}</div>` : ''}
+      <div style="margin-top:6px"><button type="button" class="btn sm primary" id="pf-mkoffer">${icon('plus')} ${list.length ? 'Weiteres Angebot erstellen' : 'Angebot erstellen'}</button></div></div>`;
+    const after = () => onSaved && onSaved();
+    $('#pf-mkoffer', ob).onclick = async () => {
+      try {
+        const r = await saveProject(); if (!r) return;
+        md.close(); onSaved && onSaved();
+        openOfferForm(await api('/offers/draft?project_id=' + r.id), after);
+      } catch (e) { fail(e); }
+    };
+    $$('[data-oid]', ob).forEach((a) => a.onclick = async (e) => { e.preventDefault(); md.close(); openOfferForm(await api('/offers/' + a.dataset.oid), after); });
+  }
+
+  $('#pf-save', md.el).onclick = async () => {
     try {
-      if (isEdit) await api('/projects/' + p.id, { method: 'PUT', body });
-      else await api('/projects', { method: 'POST', body });
-      md.close(); toast(body.status === 'Gewonnen' && !p.sale_id ? 'Gewonnen! Der Verkauf steht jetzt unter „Verkäufe“ – bitte dort den Einkaufspreis ergänzen' : body.faellig && !['Gewonnen', 'Verloren', 'Zurückgestellt'].includes(body.status) ? 'Gespeichert – Wiedervorlage steht im Kalender' : 'Gespeichert');
-      projMeta = null; onSaved && onSaved();
+      const r = await saveProject(); if (!r) return;
+      const { body } = r;
+      md.close(); toast(body.status === 'Gewonnen' && !p.sale_id ? `Gewonnen! Der Verkauf steht jetzt unter „Verkäufe“${body.used_id || parseEur(body.ek) != null ? '' : ' – bitte dort den Einkaufspreis ergänzen'}` : body.faellig && !['Gewonnen', 'Verloren', 'Zurückgestellt'].includes(body.status) ? 'Gespeichert – Wiedervorlage steht im Kalender' : 'Gespeichert');
+      onSaved && onSaved();
     } catch (e) { fail(e); }
   };
   if (isEdit) $('#pf-del', md.el).onclick = async () => {
