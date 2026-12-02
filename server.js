@@ -659,8 +659,11 @@ function projAmpel(p) {
   if (p.faellig < t) return 'rot';
   return p.faellig <= U.addDays(t, 7) ? 'gelb' : 'gruen';
 }
+/** Kurzinfo zur Maschine: Lager-Nr. oder „nicht im Lager“ mit Zustand/Baujahr/Stunden */
+const projMachineInfo = (p) => (p.used_id ? `Lager Nr. G-${p.used_id}` : ['Nicht im Lager', { vorfuehr: 'Vorführer', gebraucht: 'Gebraucht' }[p.zustand] || '', p.baujahr ? 'Bj. ' + p.baujahr : '', p.stunden != null ? p.stunden.toLocaleString('de-DE') + ' h' : '', p.bezug].filter(Boolean).join(' · '));
 const projCalc = (p) => ({ ...p, prob: PROJ_PROB[p.status] ?? 0, closed: PROJ_CLOSED.includes(p.status), ampel: projAmpel(p) });
-const PROJ_FIELDS = ['customer_id', 'kunde', 'ort', 'ansprech', 'telefon', 'brand', 'typ', 'modell', 'ausstattung', 'status', 'preis', 'angebot_vom', 'finanzierung', 'inzahlung', 'inz_wert', 'naechster', 'faellig', 'abschluss', 'liefer', 'user_id', 'notizen', 'used_id'];
+const PROJ_FIELDS = ['customer_id', 'kunde', 'ort', 'ansprech', 'telefon', 'brand', 'typ', 'modell', 'ausstattung', 'status', 'preis', 'angebot_vom', 'finanzierung', 'inzahlung', 'inz_wert', 'naechster', 'faellig', 'abschluss', 'liefer', 'user_id', 'notizen', 'used_id', 'zustand', 'baujahr', 'stunden', 'seriennr', 'ek', 'bezug'];
+const projInt = (v) => { if (v == null || v === '') return null; const n = Number(String(v).replace(/[.\s]/g, '')); return Number.isInteger(n) && n >= 0 ? n : NaN; };
 function cleanProject(b, user) {
   const d = (v) => (U.isDate(v) ? v : null);
   const p = {
@@ -674,8 +677,14 @@ function cleanProject(b, user) {
     user_id: b.user_id && get('SELECT id FROM users WHERE id=?', b.user_id) ? Number(b.user_id) : user.id,
     notizen: U.str(b.notizen, 5000) || '',
     used_id: b.used_id && get('SELECT id FROM used_machines WHERE id=?', b.used_id) ? Number(b.used_id) : null,
+    // nur für Maschinen, die nicht im Lager sind (bestellen, Händlerware, Kundenmaschine …)
+    zustand: ['neu', 'vorfuehr', 'gebraucht'].includes(b.zustand) ? b.zustand : 'neu',
+    baujahr: projInt(b.baujahr), stunden: projInt(b.stunden),
+    seriennr: U.str(b.seriennr, 60) || '', ek: money(b.ek), bezug: U.str(b.bezug, 200) || '',
   };
-  if (Number.isNaN(p.preis) || Number.isNaN(p.inz_wert)) return { error: 'Bitte Beträge als Zahl eingeben' };
+  if ([p.preis, p.inz_wert, p.ek].some(Number.isNaN)) return { error: 'Bitte Beträge als Zahl eingeben' };
+  if (Number.isNaN(p.stunden)) return { error: 'Bitte die Betriebsstunden als ganze Zahl eingeben' };
+  if (Number.isNaN(p.baujahr) || (p.baujahr != null && (p.baujahr < 1900 || p.baujahr > 2100))) return { error: 'Bitte ein gültiges Baujahr eingeben (z. B. 2021)' };
   if (!p.customer_id && !p.kunde) return { error: 'Bitte einen Kunden auswählen oder den Namen eintragen' };
   if (!p.brand) return { error: 'Bitte die Marke auswählen' };
   return { p };
@@ -704,10 +713,10 @@ function syncProjectSale(id, oldStatus, userId) {
   if (p.status === 'Gewonnen' && !linked.length) {
     const date = U.today();
     const um = p.used_id ? get(`SELECT * FROM used_machines WHERE id=? AND status<>'verkauft'`, p.used_id) : null; // Gebrauchte aus dem Lager
-    const base = { date, user_id: p.user_id, customer_id: p.customer_id, party: p.customer_id ? '' : [p.kunde, p.ort].filter(Boolean).join(', '), condition: um ? um.condition : 'neu', category: p.typ || (um && um.category) || null, brand: p.brand || null, model: p.modell || null, serial: um ? um.serial : null, year: um ? um.year : null, extra_costs: 0, purchase_id: null };
+    const base = { date, user_id: p.user_id, customer_id: p.customer_id, party: p.customer_id ? '' : [p.kunde, p.ort].filter(Boolean).join(', '), condition: um ? um.condition : p.zustand || 'neu', category: p.typ || (um && um.category) || null, brand: p.brand || null, model: p.modell || null, serial: um ? um.serial : p.seriennr || null, year: um ? um.year : p.baujahr, extra_costs: 0, purchase_id: null };
     const ins = (s) => Number(run(`INSERT INTO sales(${SALE_FIELDS.join(',')}, project_id, created_by) VALUES(${SALE_FIELDS.map(() => '?').join(',')}, ?, ?)`, ...SALE_FIELDS.map((f) => s[f] ?? null), id, userId).lastInsertRowid);
-    const sid = ins({ ...base, kind: 'verkauf', purchase_price: um ? um.purchase_price : null, extra_costs: um ? usedCalc(um).extra_costs : 0, purchase_id: um ? um.purchase_id : null, sale_price: p.preis ?? 0,
-      notes: [`Aus Verkaufsprojekt Nr. ${p.id}`, um ? `Lagermaschine Nr. G-${um.id}` : '', p.ausstattung ? `Ausstattung: ${p.ausstattung}` : '', p.finanzierung !== 'Offen' ? `Finanzierung: ${p.finanzierung}` : '', p.inzahlung ? `Inzahlungnahme: ${p.inzahlung}${p.inz_wert != null ? ' (' + p.inz_wert.toLocaleString('de-DE') + ' €)' : ''}` : ''].filter(Boolean).join('\n') });
+    const sid = ins({ ...base, kind: 'verkauf', purchase_price: um ? um.purchase_price : p.ek, extra_costs: um ? usedCalc(um).extra_costs : 0, purchase_id: um ? um.purchase_id : null, sale_price: p.preis ?? 0,
+      notes: [`Aus Verkaufsprojekt Nr. ${p.id}`, um ? `Lagermaschine Nr. G-${um.id}` : `Nicht aus dem Lager${p.bezug ? ' – Bezug: ' + p.bezug : ''}`, !um && p.stunden != null ? `${p.stunden.toLocaleString('de-DE')} Betriebsstunden` : '', p.ausstattung ? `Ausstattung: ${p.ausstattung}` : '', p.finanzierung !== 'Offen' ? `Finanzierung: ${p.finanzierung}` : '', p.inzahlung ? `Inzahlungnahme: ${p.inzahlung}${p.inz_wert != null ? ' (' + p.inz_wert.toLocaleString('de-DE') + ' €)' : ''}` : ''].filter(Boolean).join('\n') });
     const mid = machineFromSale({ ...base, kind: 'verkauf' }, userId);
     if (mid) run('UPDATE sales SET machine_id=? WHERE id=?', mid, sid);
     if (um) run(`UPDATE used_machines SET status='verkauft', sold_date=?, sale_id=?, updated_at=datetime('now','localtime') WHERE id=?`, date, sid, um.id);
@@ -790,7 +799,7 @@ footer { margin-top: 12px; color: #8a8d8e; font-size: 7.5pt; display: flex; just
 </div>
 <table><thead><tr><th>Nr.</th><th>Kunde / Ort</th><th>Ansprechpartner</th><th>Maschine</th><th>Status</th><th class="r">Wahrsch.</th><th class="r">Angebot netto</th><th class="r">Inzahlungn.</th><th>Nächster Schritt</th><th>Fällig</th><th>Abschluss</th><th>Lieferung</th><th>Verkäufer</th></tr></thead><tbody>
 ${rows.map((p) => `<tr class="${p.status === 'Gewonnen' ? 'won' : p.status === 'Verloren' ? 'lost' : ''}"><td>${p.id}</td><td><b>${h(p.kunde_name)}</b><span class="m">${h(p.ort_name)}</span></td><td>${h(p.ansprech)}<span class="m">${h(p.telefon)}</span></td>
-<td><b>${h(p.brand)}</b> ${h([p.typ, p.modell].filter(Boolean).join(' '))}<span class="m">${h(p.ausstattung)}</span></td>
+<td><b>${h(p.brand)}</b> ${h([p.typ, p.modell].filter(Boolean).join(' '))}<span class="m">${h(projMachineInfo(p))}</span><span class="m">${h(p.ausstattung)}</span></td>
 <td>${h(p.status)}<span class="m">${p.finanzierung !== 'Offen' ? h(p.finanzierung) : ''}</span></td><td class="r">${Math.round(p.prob * 100)} %</td>
 <td class="r">${eur(p.preis)}${p.preis ? `<span class="m">gew. ${eur(p.preis * p.prob)}</span>` : ''}</td><td class="r">${eur(p.inz_wert)}<span class="m">${h(p.inzahlung)}</span></td>
 <td>${h(p.naechster)}</td><td class="nowrap">${p.ampel ? `<span class="dot" style="background:${AMP[p.ampel]}"></span>` : ''}${de(p.faellig)}</td><td>${de(p.abschluss)}</td><td>${de(p.liefer)}</td><td>${h(p.user_name || '')}</td></tr>`).join('') || '<tr><td colspan="13">Keine Projekte für diesen Filter.</td></tr>'}
@@ -807,6 +816,8 @@ app.get('/api/projects/:id', auth, (req, res) => {
   const s = get(`${SEARCH_SQL} WHERE s.project_id=? ORDER BY s.status='offen' DESC, s.id DESC`, p.id);
   out.search = s ? searchOut(s, stock.filter((m) => m.status !== 'verkauft')) : null;
   out.used = p.used_id ? stock.find((m) => m.id === p.used_id) || null : null;
+  out.offers = all('SELECT id, number, date, status, positions FROM offers WHERE project_id=? ORDER BY date DESC, id DESC', p.id)
+    .map((o) => ({ id: o.id, number: o.number, date: o.date, status: o.status, net: JSON.parse(o.positions || '[]').reduce((n, x) => n + (Number(x.qty) || 0) * (Number(x.price) || 0), 0) }));
   res.json(out);
 });
 /** Suchauftrag aus dem Projekt anlegen (Kunde, Marke, Typ und Budget übernehmen) */

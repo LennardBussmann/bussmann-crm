@@ -387,6 +387,22 @@ const U = require('../lib/util');
     await call('a', 'PUT', `/api/projects/${pr1}`, { status: 'Gewonnen' });
     assert.equal((await call('a', 'GET', `/api/customers/${scust}`)).projects.length, 1);
     assert.ok((await call('a', 'GET', '/api/projects/report.html?status=*')).includes('Massey Ferguson'));
+    // Maschine, die nicht im Lager ist: Angaben am Projekt -> Angebot und Verkauf
+    await assert.rejects(call('a', 'POST', '/api/projects', { kunde: 'Hof Extern', brand: 'Fendt', baujahr: '1800' }), /Baujahr/);
+    const pr4 = (await call('a', 'POST', '/api/projects', { kunde: 'Hof Extern', ort: 'Coesfeld', brand: 'Fendt', typ: 'Traktor', modell: '314 Vario', ausstattung: 'Frontlader, Druckluft', zustand: 'gebraucht', baujahr: '2019', stunden: '2.450', seriennr: 'F123', ek: '61.500', bezug: 'Händler Meyer', status: 'Bedarf geklärt', preis: '68.000' })).id;
+    let p4 = await call('a', 'GET', `/api/projects/${pr4}`);
+    assert.equal(p4.stunden, 2450); assert.equal(p4.ek, 61500); assert.equal(p4.used_id, null); assert.deepEqual(p4.offers, []);
+    const od = await call('a', 'GET', `/api/offers/draft?project_id=${pr4}`);
+    assert.equal(od.name, 'Hof Extern'); assert.equal(od.positions[0].price, 68000);
+    assert.ok(/Traktor - Gebrauchtmaschine\nFendt 314 Vario\nBaujahr 2019\n2\.450 Betriebsstunden\nSeriennummer F123\nFrontlader/.test(od.positions[0].text), od.positions[0].text);
+    await call('a', 'POST', '/api/offers', od);
+    p4 = await call('a', 'GET', `/api/projects/${pr4}`);
+    assert.equal(p4.offers.length, 1); assert.equal(p4.offers[0].net, 68000); assert.equal(p4.status, 'Angebot erstellt'); assert.equal(p4.angebot_vom, U.today());
+    assert.ok((await call('a', 'GET', '/api/projects/report.html?status=*')).includes('Nicht im Lager · Gebraucht · Bj. 2019'));
+    await call('a', 'PUT', `/api/projects/${pr4}`, { status: 'Gewonnen' });
+    const s4 = (await call('a', 'GET', '/api/sales?from=2000-01-01')).rows.find((x) => x.id === p4.sale_id || x.notes?.includes(`Verkaufsprojekt Nr. ${pr4}`));
+    assert.equal(s4.purchase_price, 61500); assert.equal(s4.condition, 'gebraucht'); assert.equal(s4.year, 2019); assert.equal(s4.serial, 'F123'); assert.ok(s4.notes.includes('Bezug: Händler Meyer'));
+    await call('a', 'DELETE', `/api/projects/${pr4}`);
     await assert.rejects(call('k', 'DELETE', `/api/projects/${pr3}`), /403/);
     await call('k', 'DELETE', `/api/projects/${pr2}`);
 
