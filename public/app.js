@@ -1500,7 +1500,7 @@ function projRow(p, { showCust = true } = {}) {
     <td>${showCust ? `<div class="show-m-only"><b>${esc(p.kunde_name)}</b> <span class="muted small">${esc(p.ort_name || '')}</span></div>` : ''}<span class="brand-tag">${esc(p.brand)}</span> ${esc([p.typ, p.modell].filter(Boolean).join(' '))}<div class="muted small">${p.used_id ? `<span class="chip">${icon('tractor')} Lager G-${p.used_id}</span> ` : ''}${esc(p.ausstattung)}</div><div class="show-m-only"><span class="pstat ${PROJ_STATUS_CLS[p.status] || ''}">${esc(p.status)}</span> ${p.preis ? eur0(p.preis) : ''}</div></td>
     <td class="hide-m"><span class="pstat ${PROJ_STATUS_CLS[p.status] || ''}">${esc(p.status)}</span><div class="muted small">${Math.round(p.prob * 100)} %${p.finanzierung && p.finanzierung !== 'Offen' ? ' · ' + esc(p.finanzierung) : ''}</div></td>
     <td class="nowrap">${ampel(p)} ${deDate(p.faellig)}<div class="muted small hide-m wrap">${esc(p.naechster)}</div></td>
-    <td class="num nowrap hide-m">${eur0(p.preis)}${p.preis ? `<div class="muted small">${eur0(brutto(p.preis))} brutto</div><div class="muted small">gew. ${eur0(p.preis * p.prob)}</div>` : ''}</td>
+    <td class="num nowrap hide-m">${eur0(p.preis)}${p.preis ? `<div class="muted small">${eur0(brutto(p.preis))} brutto</div><div class="muted small">gew. ${eur0(p.preis * p.prob)}</div>` : ''}${p.db != null ? `<div class="small ${p.db < 0 || (p.db_ziel != null && p.db_pct < p.db_ziel) ? 'neg' : 'pos'}" title="Deckungsbeitrag${p.db_ziel != null ? ' – gewünscht ' + p.db_ziel + ' %' : ''}">DB ${eur0(p.db)} · ${String(p.db_pct).replace('.', ',')} %</div>` : ''}</td>
     <td class="num nowrap hide-m">${eur0(p.inz_wert)}<div class="muted small wrap">${esc(p.inzahlung)}</div></td>
     <td class="nowrap hide-l">${deDate(p.abschluss)}</td>
     <td class="nowrap hide-l">${deDate(p.liefer)}</td>
@@ -1590,7 +1590,7 @@ async function openProjectForm(p, onSaved) {
         <div class="field pf-used-only"><label>Baujahr</label><input type="text" inputmode="numeric" name="baujahr" value="${esc(p.baujahr ?? '')}" placeholder="z. B. 2021"></div>
         <div class="field pf-used-only"><label>Betriebsstunden</label><input type="text" inputmode="numeric" name="stunden" value="${esc(p.stunden ?? '')}"></div>
         <div class="field"><label>Seriennummer</label><input type="text" name="seriennr" value="${esc(p.seriennr || '')}"></div>
-        <div class="field"><label>Einkaufspreis netto <span class="muted">(voraussichtlich)</span></label><div class="money"><input type="text" inputmode="decimal" name="ek" value="${money(p.ek)}" placeholder="0,00"><span>€</span></div><div class="small muted" id="pf-db"></div></div>
+        <div class="field"><label>Einkaufspreis netto <span class="muted">(voraussichtlich)</span></label><div class="money"><input type="text" inputmode="decimal" name="ek" value="${money(p.ek)}" placeholder="0,00"><span>€</span></div></div>
       </div>
       <div class="sec full">Angebot</div>
       <div class="field"><label>Status <span class="muted" id="pf-prob"></span></label>${sel('status', meta.statuses.map((s) => s[0]), p.status || 'Lead / Interesse')}</div>
@@ -1599,6 +1599,13 @@ async function openProjectForm(p, onSaved) {
       <div class="field"><label>Finanzierung</label>${sel('finanzierung', meta.financing, p.finanzierung || 'Offen')}</div>
       <div class="field"><label>Inzahlungnahme</label><input type="text" name="inzahlung" value="${esc(p.inzahlung || '')}" placeholder="Maschine, Baujahr"></div>
       <div class="field"><label>Wert Inzahlungnahme</label><div class="money"><input type="text" inputmode="decimal" name="inz_wert" value="${money(p.inz_wert)}" placeholder="0,00"><span>€</span></div></div>
+      <div class="field full calc-box"><label>Deckungsbeitrag</label>
+        <div class="markup"><span>Gewünscht</span>
+          <div class="money plain pct-in"><input type="text" inputmode="decimal" name="db_ziel" value="${p.db_ziel != null ? String(p.db_ziel).replace('.', ',') : ''}" placeholder="10"><span>%</span></div>
+          ${[5, 10, 15, 20].map((x) => `<button type="button" class="btn sm" data-dbp="${x}">${x} %</button>`).join('')}
+          <button type="button" class="btn sm primary" id="pf-dbapply">Als Angebotspreis übernehmen</button>
+        </div>
+        <div class="small" id="pf-db" style="margin-top:6px"></div></div>
       ${can('gebrauchte') ? '<div class="full" id="pf-offers"></div>' : ''}
       <div class="sec full">Termine</div>
       <div class="field full"><label>Nächster Schritt</label><input type="text" name="naechster" value="${esc(p.naechster || '')}" placeholder="z. B. Vorführung vereinbaren, Angebot nachfassen"></div>
@@ -1651,10 +1658,33 @@ async function openProjectForm(p, onSaved) {
     const linked = !!f.used_id.value;
     $('#pf-ext', md.el).style.display = linked ? 'none' : '';
     $$('.pf-used-only', md.el).forEach((el) => { el.style.display = f.zustand.value === 'neu' ? 'none' : ''; });
-    const pr = parseEur(f.preis.value); const ek = parseEur(f.ek.value);
-    $('#pf-db', md.el).innerHTML = pr != null && ek != null ? `Deckungsbeitrag <b class="${pr - ek < 0 ? 'neg' : 'pos'}">${eur2(pr - ek)} €</b>${pr ? ` (${Math.round(((pr - ek) / pr) * 100)} %)` : ''}` : '';
+    dbUpd();
   };
-  f.zustand.onchange = extUpd; f.ek.oninput = extUpd; f.preis.addEventListener('input', extUpd);
+  // Deckungsbeitrag in % vom Angebotspreis (wie unter „Verkäufe“); Kosten = Einstandspreis der Lagermaschine oder EK
+  const pctS = (n) => String(Math.round(n * 10) / 10).replace('.', ',');
+  const dbCalc = () => {
+    const linked = !!f.used_id.value;
+    const cost = linked ? (p.used ? p.used.cost_total : null) : parseEur(f.ek.value);
+    const pr = parseEur(f.preis.value); const want = parseEur(f.db_ziel.value);
+    const target = cost != null && want != null && want >= 0 && want < 100 ? Math.round(cost / (1 - want / 100)) : null;
+    return { linked, cost, pr, want, target };
+  };
+  const dbUpd = () => {
+    const { linked, cost, pr, want, target } = dbCalc();
+    const parts = [];
+    if (cost == null) parts.push(`<span class="muted">${linked ? 'Bei der Lagermaschine ist noch kein Einkaufspreis eingetragen.' : 'Trag oben den Einkaufspreis ein, dann wird der Deckungsbeitrag berechnet.'}</span>`);
+    else {
+      parts.push(`${linked ? 'Einstandspreis Lager' : 'Einkaufspreis'} ${eur2(cost)} €`);
+      if (pr != null) { const db = pr - cost; parts.push(`Aktuell: <b class="${db < 0 || (want != null && pr && (db / pr) * 100 < want - 0.05) ? 'neg' : 'pos'}">${eur2(db)} €${pr ? ` (${pctS((db / pr) * 100)} %)` : ''}</b>`); }
+      if (target != null) parts.push(`Mit ${pctS(want)} % DB: Angebot <b>${eur2(target)} € netto</b> (${eur2(brutto(target))} € brutto)`);
+    }
+    $('#pf-db', md.el).innerHTML = parts.join(' · ');
+    $('#pf-dbapply', md.el).disabled = target == null;
+  };
+  $$('[data-dbp]', md.el).forEach((b) => b.onclick = () => { f.db_ziel.value = b.dataset.dbp; dbUpd(); });
+  $('#pf-dbapply', md.el).onclick = () => { const { target } = dbCalc(); if (target == null) return; f.preis.value = eur2(target); dbUpd(); toast('Angebotspreis übernommen'); };
+  f.zustand.onchange = extUpd; f.ek.addEventListener('input', dbUpd); f.preis.addEventListener('input', dbUpd); f.db_ziel.addEventListener('input', dbUpd);
+  $$('.vat-tg button', md.el).forEach((b) => b.addEventListener('click', () => setTimeout(dbUpd, 0)));
   const pickStock = async () => {
     const d = await api('/used');
     const list = d.rows.filter((m) => m.status !== 'verkauft');
