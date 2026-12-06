@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<html lang="de">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Kegelbuch</title><meta name="theme-color" content="#16294a"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Kegelbuch"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png"><script>window.KB_PWA=true</script><style id="st">@font-face{font-family:Barlow;font-style:normal;font-weight:400;font-display:swap;src:url(fonts/barlow-400.woff2) format('woff2')}
+@font-face{font-family:Barlow;font-style:normal;font-weight:500;font-display:swap;src:url(fonts/barlow-500.woff2) format('woff2')}
+@font-face{font-family:Barlow;font-style:normal;font-weight:600;font-display:swap;src:url(fonts/barlow-600.woff2) format('woff2')}
+@font-face{font-family:"Barlow Condensed";font-style:normal;font-weight:600;font-display:swap;src:url(fonts/barlowc-600.woff2) format('woff2')}
+@font-face{font-family:"Barlow Condensed";font-style:normal;font-weight:700;font-display:swap;src:url(fonts/barlowc-700.woff2) format('woff2')}
+
+/* VOICE everyday club tool, used at the lane on one tablet: big taps, warm, tidy
+   IDEA the club's Kegelbuch: a ledger kept beside a maple lane, with the pin diamond as its stamp
+   PICTURE the working evening itself: attendance chips, a penalty tally board, game score cards
+   COLOUR warm paper ground, maple-lane band, near-black ink, pin red for penalties and wins
+   TYPE Barlow Condensed (scoreboard numerals) + Barlow
+   LAYOUT wood band with title, nav and save state; below, full-width sections stacked; cards wrap */
+:root{color-scheme:light dark;--bg:light-dark(#f2f4f7,#121417);--ink:light-dark(#2a2e35,#e8ebf0);--mute:light-dark(#5d6573,#9aa3b0);--panel:light-dark(#fff,#1b1e23);--line:light-dark(#dde2ea,#2f343c);--wood:light-dark(#16294a,#0f1b31);--wood2:light-dark(#1d3460,#14233f);--red:light-dark(#c8102e,#ff5c66);--redbg:light-dark(#fce4e7,#3a1a1f);--tan:light-dark(#e5eaf2,#252b36);--navy:light-dark(#16294a,#2c4a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.num{font-family:"Barlow Condensed",Barlow,sans-serif;letter-spacing:-.01em}
+h1{font-size:clamp(32px,5vw,44px);line-height:1.05;margin:0}
+h2{font-size:26px;line-height:1.1;margin:0 0 12px}
+h3{font-size:21px;margin:0}
+.top{background:var(--wood) repeating-linear-gradient(90deg,transparent 0 46px,color-mix(in srgb,var(--wood2) 70%,transparent) 46px 48px,transparent 48px 97px,color-mix(in srgb,var(--wood2) 45%,transparent) 97px 98px);padding:14px max(4vw,16px) 0;color:#fff}
+.brand{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.brand svg{width:54px;height:54px;flex:none}
+.brand .sub{font-size:15px;opacity:.85}
+.stat{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.pill{font-size:14px;padding:6px 12px;border-radius:99px;background:color-mix(in srgb,var(--bg) 75%,transparent);color:var(--ink);white-space:nowrap}
+.pill.warn{background:var(--redbg);color:var(--red)}
+nav{display:flex;gap:4px;margin-top:12px;overflow-x:auto}
+nav a{flex:none;padding:12px 16px;border-radius:10px 10px 0 0;color:inherit;text-decoration:none;font-weight:600}
+nav a.on{background:var(--bg);color:var(--ink)}
+main{max-width:1240px;margin:0 auto;padding:20px max(4vw,16px) 64px}
+section{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:18px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.sp{flex:1}
+button,.btn{font:600 16px Barlow,sans-serif;min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--mute)}
+button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.red{color:var(--red)}
+button.on{background:var(--red);border-color:var(--red);color:#fff}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+input,select,textarea{font:16px Barlow,sans-serif;min-height:44px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+input[type=checkbox]{min-height:0;width:22px;height:22px;accent-color:var(--red)}
+label{font-size:14px;color:var(--mute);display:grid;gap:4px}
+.muted{color:var(--mute);font-size:14px}
+.evhead{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:end;margin-bottom:18px}
+.evhead .day{font-size:clamp(34px,6vw,52px);line-height:1}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(6.5em,1fr));gap:10px;margin-bottom:18px}
+.fig1{background:var(--tan);border-radius:12px;padding:12px 14px}
+.fig1 b{display:block;font:700 clamp(28px,4vw,38px)/1 "Barlow Condensed",sans-serif;white-space:nowrap}
+.fig1.long b{font-size:clamp(22px,3vw,28px);white-space:normal;line-height:1.1}
+.fig1 span{font-size:14px;color:var(--mute)}
+.chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.chip{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:0;text-align:left;min-height:56px;line-height:1.2}
+.chip small{font-weight:500;font-size:13px;opacity:.85}
+.chip.a{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip.e{background:var(--tan);border-color:var(--wood)}
+.chip.z{background:var(--ink);color:var(--bg);border-color:var(--red);box-shadow:inset 5px 0 0 var(--red)}
+.seg{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.seg button{display:flex;gap:8px;align-items:center}
+.seg button i{font-style:normal;font-size:13px;opacity:.75}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip.u{background:var(--redbg);border-color:var(--red);color:var(--red)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{font-size:14px;color:var(--mute);font-weight:600}
+td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tally tbody td:first-child,.tally thead th:first-child{position:sticky;left:0;background:var(--panel);z-index:1}
+.tally td.c{padding:4px;text-align:center}
+.tally button{width:100%;min-width:64px;min-height:48px;font:700 22px "Barlow Condensed",sans-serif;padding:4px}
+.tally button.z{color:var(--mute);font-weight:400}
+.tally th small{display:block;font-weight:500}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px}
+.card{border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--bg)}
+.card table input{width:90px;text-align:right;min-height:40px}
+.tag{display:inline-block;font-size:13px;font-weight:600;padding:2px 8px;border-radius:99px;white-space:nowrap}
+.tag.w{background:var(--red);color:#fff}
+.tag.l{background:var(--tan);color:var(--ink)}
+.bar{height:12px;border-radius:6px;background:var(--tan);overflow:hidden;min-width:80px}
+.bar i{display:block;height:100%;background:var(--red)}
+.list a{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;padding:12px 4px;border-bottom:1px solid var(--line);color:inherit;text-decoration:none}
+.list a:hover b{color:var(--red)}
+.gl{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:14px}
+.gc{display:flex;flex-direction:column;gap:8px;text-align:left;border:1px solid var(--line);border-radius:14px;padding:16px;background:var(--panel);color:var(--ink);font:inherit;cursor:pointer;min-height:0}
+.gc:hover{border-color:var(--red)}
+.gc h3{font-size:24px}
+.gc p{margin:0;font-size:15px;color:var(--mute)}
+.gc .tag{white-space:normal;align-self:flex-start}
+.gc .go{margin-top:auto;font-weight:600;color:var(--red)}
+.thr input{width:46px;min-width:46px;text-align:center;padding:6px 2px;font:600 18px Barlow,sans-serif}
+.thr td{padding:4px}
+.thr th{text-align:center}
+.dig{display:flex;gap:8px;align-items:center;justify-content:flex-end}
+.dig label{display:grid;justify-items:center;gap:2px;font-size:12px}
+.dig input{width:52px;text-align:center;font:700 24px "Barlow Condensed",sans-serif;padding:4px}
+.dig .res{font:700 30px "Barlow Condensed",sans-serif;min-width:2.6em;text-align:right}
+.mk{width:46px;min-width:46px;min-height:44px;padding:0;font:700 20px "Barlow Condensed",sans-serif}
+.mk.v1{background:var(--tan);border-color:var(--wood)}
+.mk.v2{background:var(--red);border-color:var(--red);color:#fff}
+.mk.v0{color:var(--mute)}
+.gs{display:grid;gap:3px;justify-items:center}
+.gs input{width:44px;min-height:36px;padding:2px;text-align:center;font:600 17px Barlow,sans-serif}
+.gs input.hit{border-color:var(--red);background:var(--redbg)}
+.lad{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.lad .st{display:flex;gap:3px;margin-top:6px}
+.lad .st i{width:20px;height:20px;border-radius:50%;border:1.5px solid var(--line);display:grid;place-items:center;font:600 11px Barlow,sans-serif;font-style:normal;color:var(--mute)}
+.lad .st i.d{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.lad .st i.c{border-color:var(--red);color:var(--red)}
+.lad .bt{display:flex;gap:8px}
+.lad .bt button{min-width:96px;min-height:52px}
+.cnt{display:flex;align-items:center;gap:8px;justify-content:flex-end}
+.cnt input{width:76px;text-align:center;font:700 22px "Barlow Condensed",sans-serif}
+.cnt button{width:52px;font-size:24px;padding:0}
+.rank{display:grid;grid-template-columns:2.2em minmax(0,1fr) auto;gap:6px 10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.rank b.pl{font:700 26px/1 "Barlow Condensed",sans-serif;color:var(--mute)}
+.rank.w b.pl{color:var(--red)}
+.glist a{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 4px;border-bottom:1px solid var(--line);color:inherit;text-decoration:none}
+.glist a:hover h3{color:var(--red)}
+.tedit{border-bottom:1px solid var(--line);padding:12px 0;display:grid;gap:8px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:18px;align-items:start}
+.bz-top{display:flex;flex-wrap:wrap;gap:8px;margin:-4px 0 18px}
+.bz-top .btn{text-decoration:none;display:inline-flex;align-items:center}
+.closed{display:flex;flex-wrap:wrap;align-items:center;gap:10px;background:var(--ink);color:var(--bg);border-radius:12px;padding:12px 16px;margin-bottom:16px;font-weight:600}
+.tag.run{background:var(--red);color:#fff;border-color:var(--red)}
+.endg{background:var(--red)!important;border-color:var(--red)!important;color:#fff!important}
+.closed button{background:transparent;color:var(--bg);border-color:var(--bg)}
+.bz td.me{font-weight:700}
+.bz tr.top td{background:var(--tan)}
+.hl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px}
+.hl div{border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.hl small{display:block;color:var(--mute);font-size:14px}
+.hl b{display:block;font:700 24px/1.15 "Barlow Condensed",sans-serif;margin-top:2px}
+.endbar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;border:2px solid var(--red);border-radius:14px;padding:16px 18px;margin-top:4px}
+.endbar .pri{background:var(--red);border-color:var(--red);color:#fff;font-size:18px;min-height:52px;padding:0 24px}
+.note{background:var(--tan);border-radius:10px;padding:10px 14px;margin-bottom:16px;font-size:15px}
+.sheet{position:fixed;inset:0;background:rgba(20,12,6,.5);z-index:8;display:flex;align-items:flex-end;justify-content:center}
+.sheet .in{background:var(--panel);width:min(760px,100%);max-height:88vh;overflow:auto;border-radius:16px 16px 0 0;padding:18px max(16px,3vw) 28px}
+.prow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.prow small{display:block;color:var(--mute);font-size:13px}
+.more{font:600 15px Barlow,sans-serif!important;color:var(--red)!important;white-space:nowrap}
+.statx{max-width:75ch}
+.statx h3{font-size:24px;margin:26px 0 6px;scroll-margin-top:16px}
+.statx h3:first-child{margin-top:0}
+.statx p{margin:0 0 10px}
+.statx ul{margin:0 0 10px;padding-left:22px}
+.statx b.amt{color:var(--red);white-space:nowrap}
+.toc{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:8px}
+.toc button{flex:none;min-height:40px;font-size:15px}
+.prop{display:grid;grid-template-columns:auto minmax(0,1fr) 90px 80px;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+@media(max-width:600px){.prop{grid-template-columns:auto minmax(0,1fr) 80px}.prop .pref{display:none}}
+.fab{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:max(16px,env(safe-area-inset-bottom,0px));z-index:7;min-height:60px;padding:10px 22px;border-radius:99px;background:var(--red);border-color:var(--red);color:#fff;font:700 20px "Barlow Condensed",sans-serif;box-shadow:0 6px 18px rgba(60,10,10,.3)}
+.fab:hover{border-color:var(--red)}
+.pg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.pg button{min-height:60px;display:flex;justify-content:space-between;align-items:center;text-align:left}
+.pg button i{font-style:normal;font:700 22px "Barlow Condensed",sans-serif;color:var(--red)}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;z-index:9;display:none;align-items:center;gap:12px;max-width:calc(100vw - 32px)}
+#toast.on{display:flex}
+#toast button{min-height:36px;padding:4px 12px;background:transparent;color:var(--bg);border-color:var(--bg)}
+.wins{display:flex;flex-wrap:wrap;gap:6px}
+.gv{min-height:36px;padding:4px 12px;white-space:nowrap}
+.gv[aria-pressed=true]{background:#2e7d4f;border-color:#2e7d4f;color:#fff}
+.wins button[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
+main{padding-bottom:110px!important}
+#dlg{position:fixed;inset:0;background:rgba(20,12,6,.5);display:none;place-items:center;padding:16px;z-index:9}
+#dlg.open{display:grid}
+#dlg>div{background:var(--panel);border-radius:14px;padding:20px;max-width:420px;width:100%}
+textarea{width:100%;min-height:120px}
+@media(max-width:700px){.figs{grid-template-columns:repeat(2,minmax(0,1fr))}.evhead{grid-template-columns:minmax(0,1fr)}.stat{margin-left:0;justify-content:flex-start}section{padding:14px}}
+/* --- Redesign: ruhiger, klarer, Handy zuerst --- */
+section{border-radius:16px;box-shadow:0 1px 2px rgba(15,25,45,.05),0 6px 20px rgba(15,25,45,.06)}
+.sheet,#dlg{background:rgba(10,16,28,.55)}
+.top .pill{background:rgba(255,255,255,.14);color:#fff}
+.top .pill.warn{background:var(--red);color:#fff}
+#nav a.on{color:var(--navy)}
+button.pri,.btn.pri,.runcard{background:var(--navy)!important;border-color:var(--navy)!important;color:#fff!important}
+.chip.a{background:var(--navy);border-color:var(--navy);color:#fff}
+.chip.z{background:var(--navy);color:#fff}
+.seg button[aria-pressed=true]{background:var(--navy);border-color:var(--navy);color:#fff}
+.lad .st i.d{background:var(--navy);border-color:var(--navy);color:#fff}
+.welcome{border:2px solid var(--navy)}
+.closed{background:var(--navy);color:#fff}.closed button{color:#fff;border-color:#fff}
+button.pri.endg,.endbar button.pri{background:var(--red)!important;border-color:var(--red)!important;color:#fff!important}
+@media(min-width:701px){#nav a{padding:12px 12px}}
+h2{letter-spacing:0}
+#nav a{display:flex;align-items:center;gap:8px}
+#nav svg{width:20px;height:20px;flex:none}
+#undo{display:inline-flex;align-items:center;gap:6px;border:0;min-height:36px}
+#undo svg{width:18px;height:18px}
+.evh{display:grid;grid-template-columns:52px minmax(0,1fr) 52px;gap:8px;align-items:center;margin-bottom:6px;text-align:center}
+.evh .day{font-size:clamp(30px,6vw,48px);line-height:1.05}
+.nav1{min-height:52px;width:52px;padding:0;font-size:26px;border-radius:99px}
+.nav1:disabled{opacity:.35}
+.evedit{margin:0 0 16px;text-align:center}
+.evedit summary{display:inline-block;cursor:pointer;color:var(--mute);font-size:14px;padding:8px 12px;border-radius:99px;list-style:none}
+.evedit summary::-webkit-details-marker{display:none}
+.evedit summary::before{content:"✎ "}
+.evedit[open] summary{color:var(--ink)}
+.evedit .row{justify-content:center;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:6px;align-items:end}
+.figs{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px}
+.fig1{background:var(--panel);border:1px solid var(--line);padding:12px}
+.fig1 b{font-size:clamp(24px,5vw,36px)}
+.fig1.long b{font-size:clamp(18px,3.4vw,26px)}
+.bz-top{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 18px}
+.bz-top .btn{justify-content:center}
+.bz-top .btn:only-child{grid-column:1/-1}
+.runcard{display:flex;align-items:center;gap:12px;background:var(--ink);color:var(--bg);text-decoration:none;border-radius:14px;padding:14px 16px;margin-bottom:10px;min-height:56px}
+.runcard b{font:700 22px/1.1 "Barlow Condensed",sans-serif}
+.runcard .go{font-weight:600}
+.attmini .muted{margin-top:2px}
+.seg .muted{flex-basis:100%}
+.glist a{padding:14px 4px}
+.dig{gap:5px}.dig input{width:44px}.dig .res{min-width:1.8em}
+.runcard .go{white-space:nowrap}
+.figs:has(>:nth-child(4)){grid-template-columns:repeat(4,minmax(0,1fr))!important}
+.glist .go{white-space:nowrap}
+@media(max-width:700px){
+  .top{padding:10px 14px 12px;position:relative}
+  .brand{flex-wrap:nowrap;gap:10px}
+  .brand svg{width:40px;height:40px}
+  .brand h1{font-size:28px}
+  .brand .sub{display:none}
+  .stat{flex-wrap:nowrap;gap:6px;margin-left:auto}
+  #undo span{display:none}
+  #undo{padding:6px 10px}
+  .brand h1{white-space:nowrap}
+  #save{font-size:12px;max-width:96px;overflow:hidden;text-overflow:ellipsis;padding:6px 10px}
+  #nav{position:fixed;left:0;right:0;bottom:0;z-index:6;margin:0;gap:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));background:var(--panel);border-top:1px solid var(--line);padding:4px 2px max(4px,env(safe-area-inset-bottom,0px));box-shadow:0 -4px 16px rgba(15,25,45,.08);overflow:visible}
+  #nav a{flex-direction:column;gap:2px;padding:6px 0;border-radius:10px;font-size:11px;font-weight:600;color:var(--mute);min-height:52px;justify-content:center}
+  #nav a svg{width:24px;height:24px}
+  #nav{grid-template-columns:repeat(6,auto);justify-content:space-between;padding-left:6px;padding-right:6px}
+  #nav a{padding:6px 3px}
+  #nav a span{white-space:nowrap;font-size:11px}
+  #nav a.on{background:none;color:var(--red)!important}
+  .fab{bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+  #toast{bottom:150px}
+  main{padding:16px 12px 170px!important}
+  section{padding:14px;margin-bottom:14px}
+  .seg{flex-wrap:nowrap;overflow-x:auto;padding-bottom:2px}
+  .seg button{flex:none}
+  .seg .muted{display:none}
+  .chips{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .tally th,.tally td{padding:6px}
+  .tally tbody td:first-child b{font-size:15px;white-space:nowrap}
+  .tally button{min-width:52px;min-height:46px}
+  .fig1 span{font-size:12px}
+  .figs:has(>:nth-child(4)){grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  th,td{padding:7px 5px}
+  td:first-child,td:first-child b{white-space:nowrap}
+  td:first-child{font-size:15px}
+  .glist a{grid-template-columns:auto minmax(0,1fr);row-gap:4px}
+  .glist .go{grid-column:2}
+  .glist h3{font-size:20px}
+}
+@media(prefers-reduced-motion:no-preference){.chip,.tally button{transition:background .15s,color .15s}}
+.top{padding-top:calc(14px + env(safe-area-inset-top,0px))!important}
+@media(max-width:700px){.top{padding-top:calc(10px + env(safe-area-inset-top,0px))!important}}
+body{-webkit-tap-highlight-color:transparent}
+</style></head>
+<body>
+<template id="tpl"><header class="top"><div class="brand"><svg viewBox="0 0 60 60" aria-hidden="true"><g id="pins"></g></svg><div><h1 id="club"></h1><div class="sub">Kegelbuch</div></div><div class="stat"><button id="undo" class="pill" data-act="undo" aria-label="Rückgängig"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><span>Rückgängig</span></button><span id="save" class="pill">Verbinde…</span></div></div><nav id="nav"><a href="#abend"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5c1.6 0 2.3 1.2 2.3 2.4 0 1.3-.9 2-1.1 2.9-.1.8 1.6 2.9 2.2 5.4.6 2.8-.4 6.4-1.2 8.3h-4.4c-.8-1.9-1.8-5.5-1.2-8.3.6-2.5 2.3-4.6 2.2-5.4-.2-.9-1.1-1.6-1.1-2.9 0-1.2.7-2.4 2.3-2.4z"/><path d="M10.6 9.3h2.8"/></svg><span>Abend</span></a><a href="#abende"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span>Termine</span></a><a href="#auswertung"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20.5h16"/><rect x="5.5" y="11" width="3" height="7" rx=".8"/><rect x="10.5" y="6" width="3" height="12" rx=".8"/><rect x="15.5" y="13.5" width="3" height="4.5" rx=".8"/></svg><span>Auswertung</span></a><a href="#kasse"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6.5" width="18" height="13" rx="2.5"/><path d="M3 10.5h18"/><circle cx="16.5" cy="15" r="1.3"/><path d="M6.5 6.5 15 3.5l1.2 3"/></svg><span>Kasse</span></a><a href="#statuten"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15.5H6.5A1.5 1.5 0 0 0 5 20z"/><path d="M5 20a1.5 1.5 0 0 0 1.5 1.5H19M9 8h6M9 11.5h6"/></svg><span>Statuten</span></a><a href="#verein"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Einstellungen</span></a></nav></header><main id="view"></main><div id="dlg" role="dialog" aria-modal="true"><div><p id="dlgt"></p><div class="row"><span class="sp"></span><button data-act="dlgno">Abbrechen</button><button class="pri" id="dlgok" data-act="dlgok">OK</button></div></div></div></template>
+<div id="app"><p style="padding:24px">Kegelbuch wird geladen…</p></div>
+<script type="application/json" id="data">{"v":1,"club":"Volle Pinne","absentFee":10000,"lateFee":1500,"defTime":"20:00–23:00","drinkKasse":false,"pumpAdded":true,"pens":[{"id":"pump","name":"Pumpe","price":0,"quick":true,"ref":"","round":"Pumpenkönig: Runde Schnaps an der Theke","pump":true},{"id":"glocke","name":"Glocke klingelt","price":1000,"quick":true,"ref":""},{"id":"p3","name":"Kugel fallen lassen","price":500,"quick":true,"ref":""},{"id":"gebracht","name":"Kugel gebracht bekommen","price":500,"quick":true,"ref":""},{"id":"kranz","name":"Kranz","price":0,"quick":true,"ref":"","round":"Runde Appelkorn"},{"id":"p2","name":"Handynutzung / -klingeln","price":2000,"quick":true,"ref":""},{"id":"raum","name":"Raum verlassen ohne Abmelden","price":1000,"quick":false,"ref":""},{"id":"glaeser","name":"Mehr als 3 Gläser","price":1000,"quick":false,"ref":""},{"id":"fangen","name":"Kugel fangen","price":2500,"quick":false,"ref":""},{"id":"umfrage","name":"WhatsApp-Umfrage nicht in 48 Std. abgestimmt","price":2000,"quick":false,"ref":""},{"id":"schlaf","name":"Auf der Bahn eingeschlafen","price":10000,"quick":false,"ref":""},{"id":"koenig200","name":"Königskegel vergessen – Frist verpasst","price":20000,"quick":false,"ref":""},{"id":"koenig","name":"Königskegel vergessen","price":0,"quick":false,"ref":"","round":"Frühschoppen innerhalb 8 Wochen"},{"id":"kleiner","name":"Kleinen Kegel vergessen","price":0,"quick":false,"ref":"","round":"Runde Appelkorn"},{"id":"glas","name":"Glasbruch","price":0,"quick":false,"ref":"","round":"identische Runde"},{"id":"schnaps","name":"Schnapszahl bei Hausnummer","price":0,"quick":false,"ref":"","round":"Runde Appelkorn"},{"id":"falsch","name":"Falsch gekegelt (Reihenfolge)","price":0,"quick":false,"ref":"","round":"Runde Appelkorn"},{"id":"freundin","name":"Freundin auf der Kegelbahn","price":0,"quick":false,"ref":"","round":"Runde Pils + Runde Appelkorn"},{"id":"hoch","name":"Getränk ohne Hochleben angetrunken","price":0,"quick":false,"ref":"","round":"neue Runde des Getränks"},{"id":"hemd","name":"Hemd vergessen","price":0,"quick":false,"ref":"","round":"Runde Appelkorn + Bier"},{"id":"gast","name":"Gastkegler mitgebracht","price":2000,"quick":false,"ref":"Grundgebühr"},{"id":"beitrag","name":"Mitgliedsbeitrag zu spät (nach 30. Juni)","price":3000,"quick":false,"ref":"Generelles"},{"id":"g-geb","name":"Geburtstagseinladung","price":1500,"quick":false,"ref":"Geschenk"},{"id":"g-kind","name":"Geburt eines Kindes","price":1500,"quick":false,"ref":"Geschenk"},{"id":"g-std","name":"Standesamtliche Hochzeit","price":2500,"quick":false,"ref":"Geschenk"},{"id":"g-kirch","name":"Kirchliche Hochzeit","price":5000,"quick":false,"ref":"Geschenk"}],"drinks":[],"types":[{"id":"t0","name":"In die Vollen","kind":"sum","throws":10,"low":false,"fee":0,"rule":"Jeder hat 10 Würfe in die vollen Kegel – nach jedem Wurf wird neu aufgestellt. Alle gefallenen Kegel werden zusammengezählt. Die meisten Holz gewinnen.","split":0,"step":""},{"id":"t1","name":"Abräumen","kind":"sum","throws":10,"low":false,"fee":0,"rule":"10 Würfe. Neu aufgestellt wird erst, wenn alle neun Kegel gefallen sind. Alle gefallenen Kegel zählen. Die meisten Holz gewinnen.","split":0,"step":""},{"id":"t2","name":"Gemischt","kind":"sum","throws":10,"low":false,"fee":0,"rule":"Erst 5 Würfe in die Vollen, dann 5 Würfe Abräumen. Alle gefallenen Kegel zählen zusammen. Die meisten Holz gewinnen.","split":5,"step":""},{"id":"t3","name":"Hohe Hausnummer","kind":"digits","throws":3,"low":false,"fee":0,"rule":"Drei Würfe. Nach jedem Wurf legt der Spieler fest, ob die Zahl als Hunderter, Zehner oder Einer zählt. Die höchste Hausnummer gewinnt.","split":0,"step":""},{"id":"t4","name":"Kleine Hausnummer","kind":"digits","throws":3,"low":true,"fee":0,"rule":"Wie Hausnummer, nur gewinnt die kleinste Zahl. Ein Pudel zählt als 0.","split":0,"step":""},{"id":"t5","name":"Tannenbaum","kind":"ladder","throws":9,"low":true,"fee":0,"rule":"Der Reihe nach genau 1, dann 2, 3 … bis 9 Kegel werfen. Fallen mehr oder weniger, wird die Stufe wiederholt. Wer die wenigsten Würfe braucht, gewinnt.","split":0,"step":"genau {k} Kegel"},{"id":"t6","name":"Alle Neune jagen","kind":"count","throws":0,"low":true,"fee":0,"rule":"Abräumen, bis alle neun Kegel gefallen sind. Wer dafür die wenigsten Würfe braucht, gewinnt.","split":0,"step":""},{"id":"t7","name":"Rund um die Uhr","kind":"ladder","throws":9,"low":true,"fee":0,"rule":"Die Kegel der Reihe nach von 1 bis 9 umwerfen. Ein Wurf zählt nur, wenn der gesuchte Kegel fällt. Wer die wenigsten Würfe braucht, gewinnt.","split":0,"step":"Kegel Nr. {k}"},{"id":"t8","name":"Kranzjagd","kind":"marks","throws":10,"low":false,"fee":0,"rule":"10 Würfe in die Vollen. Ein Kranz (alle Kegel außer dem König) gibt 1 Punkt, alle Neune 2 Punkte. Die meisten Punkte gewinnen.","split":0,"step":""},{"id":"t9","name":"Schätzen","kind":"guess","throws":5,"low":false,"fee":0,"rule":"Vor jedem der 5 Würfe sagt der Spieler an, wie viele Kegel fallen. Jeder richtige Tipp gibt 1 Punkt. Die meisten Punkte gewinnen.","split":0,"step":""},{"id":"t10","name":"Freies Spiel","kind":"points","throws":0,"low":false,"fee":0,"rule":"Ein eigenes Spiel: Ergebnis je Spieler eintragen. Unter Verein lässt sich festlegen, ob mehr oder weniger gewinnt.","split":0,"step":""},{"id":"tfox","name":"Fang den Fuchs","kind":"fox","throws":0,"low":false,"fee":0,"rule":"Der Fuchs geht einmal reihum und startet mit 20 Holz Vorsprung, gespielt wird in die Vollen. Sobald ein Jäger den Fuchs überbietet, ist er gefangen. Entkommt der Fuchs, gewinnt er die Runde – wird er gefangen, gewinnen alle anderen.","split":0,"step":""},{"id":"t4g","name":"4 gewinnt","kind":"winner","throws":0,"low":false,"fee":0,"rule":"Wird an der Tafel gespielt. In der App wird nur der Sieger eingetragen.","split":0,"step":""}],"rev":0,"savedAt":0,"sample":false,"members":[],"evenings":[],"pays":[],"statuten":""}</script>
+<script id="main">{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,9);
+const pad=n=>String(n).padStart(2,'0');
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const pd=s=>{const[y,m,d]=String(s).split('-').map(Number);return new Date(y,(m||1)-1,d||1)};
+const fd=(s,o)=>pd(s).toLocaleDateString('de-DE',o||{weekday:'short',day:'numeric',month:'short',year:'numeric'});
+const eur=c=>((c||0)/100).toLocaleString('de-DE',{style:'currency',currency:'EUR'});
+const toC=v=>{const n=parseFloat(String(v).trim().replace(',','.'));return isNaN(n)?0:Math.round(n*100)};
+const cIn=c=>((c||0)/100).toFixed(2).replace('.',',');
+const store=t=>({get(k){try{return window[t].getItem(k)}catch(e){return null}},set(k,v){try{window[t].setItem(k,v)}catch(e){}},del(k){try{window[t].removeItem(k)}catch(e){}}});
+const ls=store('localStorage'),ss=store('sessionStorage');
+const KEY='kegelbuch-v1';
+
+const GAMES=[
+ ['In die Vollen','sum',10,0,50,'Jeder hat 10 Würfe in die vollen Kegel – nach jedem Wurf wird neu aufgestellt. Alle gefallenen Kegel werden zusammengezählt. Die meisten Holz gewinnen.'],
+ ['Abräumen','sum',10,0,50,'10 Würfe. Neu aufgestellt wird erst, wenn alle neun Kegel gefallen sind. Alle gefallenen Kegel zählen. Die meisten Holz gewinnen.'],
+ ['Gemischt','sum',10,0,50,'Erst 5 Würfe in die Vollen, dann 5 Würfe Abräumen. Alle gefallenen Kegel zählen zusammen. Die meisten Holz gewinnen.'],
+ ['Hohe Hausnummer','digits',3,0,0,'Drei Würfe. Nach jedem Wurf legt der Spieler fest, ob die Zahl als Hunderter, Zehner oder Einer zählt. Die höchste Hausnummer gewinnt.'],
+ ['Kleine Hausnummer','digits',3,1,0,'Wie Hausnummer, nur gewinnt die kleinste Zahl. Ein Pudel zählt als 0.'],
+ ['Tannenbaum','ladder',9,1,0,'Der Reihe nach genau 1, dann 2, 3 … bis 9 Kegel werfen. Fallen mehr oder weniger, wird die Stufe wiederholt. Wer die wenigsten Würfe braucht, gewinnt.'],
+ ['Alle Neune jagen','count',0,1,0,'Abräumen, bis alle neun Kegel gefallen sind. Wer dafür die wenigsten Würfe braucht, gewinnt.'],
+ ['Rund um die Uhr','ladder',9,1,0,'Die Kegel der Reihe nach von 1 bis 9 umwerfen. Ein Wurf zählt nur, wenn der gesuchte Kegel fällt. Wer die wenigsten Würfe braucht, gewinnt.'],
+ ['Kranzjagd','marks',10,0,0,'10 Würfe in die Vollen. Ein Kranz (alle Kegel außer dem König) gibt 1 Punkt, alle Neune 2 Punkte. Die meisten Punkte gewinnen.'],
+ ['Schätzen','guess',5,0,0,'Vor jedem der 5 Würfe sagt der Spieler an, wie viele Kegel fallen. Jeder richtige Tipp gibt 1 Punkt. Die meisten Punkte gewinnen.'],
+ ['Freies Spiel','points',0,0,0,'Ein eigenes Spiel: Ergebnis je Spieler eintragen. Unter Verein lässt sich festlegen, ob mehr oder weniger gewinnt.']
+];
+const mkType=(g,id)=>({id:id||uid(),name:g[0],kind:g[1],throws:g[2],low:!!g[3],fee:g[4],rule:g[5],split:g[0]==='Gemischt'?5:0,step:g[0]==='Tannenbaum'?'genau {k} Kegel':g[0]==='Rund um die Uhr'?'Kegel Nr. {k}':''});
+const KIND={sum:'Holz je Wurf',digits:'Hausnummer (Stellen)',ladder:'Stufen abarbeiten',marks:'Kranz / Alle Neune je Wurf',guess:'Ansage und Treffer',count:'Würfe zählen',points:'Ergebnis eintragen',fox:'Fuchs reihum',winner:'Nur Sieger eintragen'};
+function foxCalc(g,ids){const r={};ids.forEach(m=>r[m]=0);for(const f in g.th){if(!mem(f))continue;if(g.th[f]==='-')r[f]=(r[f]||0)+1;else ids.forEach(m=>{if(m!==f)r[m]=(r[m]||0)+1})}g.scores=Object.keys(g.th).some(f=>mem(f))?r:{}}
+const NLAB={sum:'Würfe',digits:'Stellen',ladder:'Stufen',marks:'Würfe',guess:'Würfe'};
+function seed(){
+  const names=[];
+  const members=names.map((n,i)=>({id:'m'+i,name:n,active:true}));
+  const pens=[['Pudel',20],['Handy am Tisch',50],['Kugel fallen gelassen',50],['Übertreten',30],['Alle Neune (Runde)',0]].map((p,i)=>({id:'p'+i,name:p[0],price:p[1]}));
+  const types=GAMES.map((g,i)=>mkType(g,'t'+i));
+  const drinks=[['Bier 0,3',260],['Pils 0,4',340],['Wasser',220],['Cola / Limo',250],['Schnaps',200]].map((d,i)=>({id:'d'+i,name:d[0],price:d[1]}));
+  return{v:1,rev:0,savedAt:0,sample:false,club:'Volle Pinne',absentFee:500,lateFee:100,drinkKasse:true,members,pens,drinks,types,evenings:[],pays:[]};
+}
+
+let emb=null;try{emb=JSON.parse($('#data').textContent)}catch(e){}
+let loc=null;try{loc=JSON.parse(ls.get(KEY))}catch(e){}
+let S=emb,dirty=false;
+if(loc&&loc.members&&(!S||loc.rev>S.rev)){S=loc;dirty=!!emb||loc.rev>0}
+if(!S)S=seed();
+if(!S.drinks)S.drinks=[];S.drinkKasse=false;if(S.lateFee==null)S.lateFee=100;if(S.defTime==null)S.defTime='20:00–23:00';if(S.statuten==null)S.statuten='';if(!S.pumpAdded){S.pumpAdded=true;if(!S.pens.some(p=>p.pump||p.name==='Pumpe'))S.pens.splice(1,0,{id:'pump',name:'Pumpe',price:20,quick:true,ref:'',pump:true})}S.pens.forEach(x=>{if(x.quick==null)x.quick=true;if(x.ref==null)x.ref=''});S.evenings.forEach(e=>{if(e.time==null)e.time=''});S.types.forEach(t=>{if(t.split==null)t.split=0;if(t.step==null)t.step='';if(!t.kind)t.kind=t.low?'count':'points';if(t.throws==null)t.throws=0;if(t.rule==null)t.rule=''});S.evenings.forEach(e=>e.games.forEach(g=>{g.th=g.th||{}}));S.evenings.forEach(e=>{e.drk=e.drk||{};e.pen=e.pen||{};e.att=e.att||{};e.games=e.games||[]});
+let U=[];try{U=JSON.parse(ss.get('kb-undo'))||[]}catch(e){}
+let evEdit=false,attOpen=null,giftOpen=null,pumpOpen=false,penM=null,statEdit=false,props=null,attMode='a',A,D,aReady=false,saving=false,err='',tm=0,minus=false,Y=null,RK=null,confirmFn=null;
+const tplHTML=$('#tpl').innerHTML,mainSrc=$('#main').textContent,styleSrc=$('#st').textContent;
+
+const mem=id=>S.members.find(m=>m.id===id);
+const pen=id=>S.pens.find(p=>p.id===id);
+const typ=id=>S.types.find(t=>t.id===id);
+const evs=()=>[...S.evenings].sort((a,b)=>b.date.localeCompare(a.date));
+const nm=id=>mem(id)?.name||'–';
+function res0(g){
+  const T=typ(g.type)||{};const e=Object.entries(g.scores||{}).filter(([m,v])=>v!==''&&v!=null&&!isNaN(v)&&mem(m)).map(([m,v])=>[m,+v]);
+  if(e.length<1)return{w:[],l:[]};
+  const vals=e.map(x=>x[1]),best=T.low?Math.min(...vals):Math.max(...vals),worst=T.low?Math.max(...vals):Math.min(...vals);
+  return{w:e.filter(x=>x[1]===best).map(x=>x[0]),l:e.length>1&&best!==worst?e.filter(x=>x[1]===worst).map(x=>x[0]):[]};
+}
+const res=g=>{const r=res0(g);if(Array.isArray(g.win)&&g.win.length){r.w=g.win.filter(m=>mem(m));r.l=r.l.filter(m=>!r.w.includes(m))}return r};
+const drink=id=>S.drinks.find(d=>d.id===id);
+const future=ev=>ev.date>today();
+const isP=v=>v==='a'||v==='z';
+function calc(g,T,m){const a=g.th[m];let v=null;
+  if(T.kind==='sum'){const f=(Array.isArray(a)?a:[]).filter(x=>x!=null);if(f.length)v=f.reduce((x,y)=>x+y,0)}
+  else if(T.kind==='digits'){const n=T.throws||3;if(Array.isArray(a)&&a.length>=n&&a.slice(0,n).every(x=>x!=null))v=a.slice(0,n).reduce((s,d,i)=>s+d*10**(n-1-i),0)}
+  else if(T.kind==='marks'){const f=(Array.isArray(a)?a:[]).filter(x=>x!=null);if(f.length)v=f.reduce((x,y)=>x+y,0)}
+  else if(T.kind==='guess'){const f=(Array.isArray(a)?a:[]).filter(x=>Array.isArray(x)&&x[0]!=null&&x[1]!=null);if(f.length)v=f.filter(x=>x[0]===x[1]).length}
+  else if(T.kind==='ladder'){if(Array.isArray(a)&&a[0]>=(T.throws||9))v=a[1]}
+  if(v==null)delete g.scores[m];else g.scores[m]=v}
+const gEv=gid=>S.evenings.find(e=>e.games.some(g=>g.id===gid));
+const gInfo=T=>T.kind==='winner'?'An der Tafel gespielt – nur Sieger eintragen':[T.kind==='sum'||T.kind==='marks'||T.kind==='guess'?T.throws+' Würfe':T.kind==='digits'?T.throws+' Würfe → '+T.throws+'-stellige Zahl':T.kind==='ladder'?T.throws+' Stufen':KIND[T.kind]||'',T.low?(T.kind==='count'?'wenigste Würfe gewinnen':'wenigste gewinnt'):(T.kind==='sum'?'meiste Holz gewinnen':'meiste gewinnt'),T.fee?'Letzter zahlt '+eur(T.fee):''].filter(Boolean).join(' · ');
+function drkC(ev){const r={};for(const m in ev.drk)for(const d in ev.drk[m]){const D=drink(d);if(D&&mem(m))r[m]=(r[m]||0)+D.price*ev.drk[m][d]}return r}
+function charges(ev){const a=penC(ev);if(S.drinkKasse){const b=drkC(ev);for(const m in b)a[m]=(a[m]||0)+b[m]}return a}
+function daywin(ev){const w=daywin0(ev);return ev.koenig&&w.includes(ev.koenig)?[ev.koenig]:w}
+function stechHTML(ev){const w=daywin0(ev);if(w.length<2)return'';if(ev.koenig&&w.includes(ev.koenig))return`<p class="note">Gleichstand zwischen ${esc(w.map(nm).join(', '))} – das Stechen hat <b>${esc(nm(ev.koenig))}</b> gewonnen und bekommt den Königskegel. <button data-act="stechreset" style="min-height:36px;padding:4px 12px;margin-left:6px">Ändern</button></p>`;return`<div class="endbar" style="margin-bottom:16px"><div><b style="font-size:18px">Gleichstand – Stechen!</b><div class="muted">${esc(w.map(nm).join(', '))} haben gleich viele Spiele gewonnen. Wer hat das Stechen gewonnen?</div></div><div class="wins">${w.map(m=>`<button data-act="stech" data-m="${m}">${esc(nm(m))}</button>`).join('')}</div></div>`}
+function daywin0(ev){const w={};ev.games.forEach(g=>res(g).w.forEach(m=>w[m]=(w[m]||0)+1));const mx=Math.max(0,...Object.values(w));return mx?Object.keys(w).filter(m=>w[m]===mx):[]}
+function penC(ev){
+  const r={};const add=(m,c)=>{if(mem(m))r[m]=(r[m]||0)+c};
+  for(const m in ev.pen)for(const p in ev.pen[m]){const P=pen(p);if(P)add(m,P.price*ev.pen[m][p])}
+  for(const m in ev.att){if(ev.att[m]==='u')add(m,S.absentFee||0);if(ev.att[m]==='z')add(m,S.lateFee||0)}
+  for(const g of ev.games){const T=typ(g.type);if(T&&T.fee)for(const m of res(g).l)add(m,T.fee)}
+  return r;
+}
+const sum=o=>Object.values(o).reduce((a,b)=>a+b,0);
+
+function act(fn){U.push(JSON.stringify(S));if(U.length>30)U.shift();ss.set('kb-undo',JSON.stringify(U));fn();commit()}
+function commit(){S.rev=(S.rev||0)+1;S.savedAt=Date.now();ls.set(KEY,JSON.stringify(S));dirty=true;err='';schedule();setTimeout(render,0)}
+function undo(){if(!U.length)return;const rev=S.rev;S=JSON.parse(U.pop());S.rev=rev;ss.set('kb-undo',JSON.stringify(U));commit()}
+function schedule(){clearTimeout(tm);if(A)tm=setTimeout(pub,3500);status()}
+const typing=()=>{const a=document.activeElement;return a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&a.type!=='checkbox'};
+function docHTML(){
+  return '<!DOCTYPE html>\n<html lang="de">\n<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kegelbuch Volle Pinne</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap"><style id="st">'+styleSrc+'</style></head>\n<body>\n<template id="tpl">'+tplHTML+'</template>\n<div id="app"><p style="padding:24px">Kegelbuch wird geladen…</p></div>\n<script type="application/json" id="data">'+JSON.stringify(S).replace(/</g,'\\u003c')+'<\/script>\n<script id="main">'+mainSrc+'<\/script>\n</body>\n</html>\n';
+}
+async function pub(){
+  if(!A||!dirty)return;
+  if(typing()||$('#dlg.open')||$('.sheet')||$('#toast.on')){tm=setTimeout(pub,1500);return}
+  saving=true;status();
+  try{ss.set('kb-view',JSON.stringify({h:location.hash,y:scrollY}));await A.publish(docHTML());dirty=false;saving=false;status()}
+  catch(e){saving=false;const c=e&&(e.code||e.name)||'';err=c==='conflict'?'':/not_/.test(c)?'Nur Lesezugriff – Änderungen bleiben auf diesem Gerät':'Sichern fehlgeschlagen';status()}
+}
+function status(){
+  const s=$('#save');if(!s)return;
+  if(PWA){s.textContent=S.savedAt?'Gespeichert '+new Date(S.savedAt).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}):'Bereit';s.className='pill';const u=$('#undo');if(u)u.disabled=!U.length,u.style.opacity=U.length?1:.5;return}
+  let t,w=false;
+  if(err){t=err;w=true}
+  else if(saving)t='Speichert…';
+  else if(aReady&&!A){t='Nur auf diesem Gerät gespeichert';w=true}
+  else if(dirty)t=aReady?'Wird gleich gesichert':'Verbinde…';
+  else t=S.savedAt?'Gesichert '+new Date(S.savedAt).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}):'Gesichert';
+  s.textContent=t;s.className='pill'+(w?' warn':'');
+  const u=$('#undo');if(u)u.disabled=!U.length,u.style.opacity=U.length?1:.5;
+}
+
+function ask(text,ok,fn){$('#dlgt').textContent=text;$('#dlgok').textContent=ok;confirmFn=fn;$('#dlg').classList.add('open');$('#dlgok').focus()}
+
+function route(){
+  const h=location.hash.slice(1);
+  if(h.startsWith('abend-'))return['abend',h.slice(6)];
+  if(h.startsWith('spielwahl-'))return['spielwahl',h.slice(10)];
+  if(h.startsWith('spiel-'))return['spiel',h.slice(6)];
+  if(h.startsWith('bilanz-'))return['bilanz',h.slice(7)];
+  if(['abende','auswertung','kasse','statuten','verein'].includes(h))return[h];
+  const t=S.evenings.find(e=>e.date===today());return['abend',(t||evs().find(e=>!future(e))||evs().filter(future).pop()||{}).id];
+}
+
+function pinSVG(){
+  const pin='M30,4C34.2,4 35.8,7.2 35.8,10.4C35.8,13.6 33.8,15.6 33.2,17.8C32.8,19.8 37,25 38.6,31.5C40.2,38.5 37.6,48 35.4,54L24.6,54C22.4,48 19.8,38.5 21.4,31.5C23,25 27.2,19.8 26.8,17.8C26.2,15.6 24.2,13.6 24.2,10.4C24.2,7.2 25.8,4 30,4Z';
+  const one=a=>`<g transform="translate(27 27) rotate(${a}) scale(.8) translate(-30 -29)"><path d="${pin}" fill="#fff" stroke="#22170f" stroke-width="2" stroke-linejoin="round"/><path d="M26.9,19.6Q30,21 33.1,19.6M26.6,22.6Q30,24.1 33.4,22.6" fill="none" stroke="#c1222e" stroke-width="1.8" stroke-linecap="round"/></g>`;
+  return one(-38)+one(38)+`<circle cx="43" cy="45" r="11" fill="#c1222e" stroke="#22170f" stroke-width="1.6"/><circle cx="46" cy="48" r="7" fill="#22170f" opacity=".12"/><path d="M36,43.5A7.5,7.5 0 0 1 40,38.3" fill="none" stroke="#fff" stroke-width="1.4" stroke-linecap="round" opacity=".55"/>`;
+}
+
+function vAbend(id){
+  const ev=S.evenings.find(e=>e.id===id);
+  if(!ev)return`<section><h2>Noch kein Kegelabend</h2><p class="muted">Leg den heutigen Abend an, dann kannst du Anwesenheit, Spiele und Strafen eintragen.</p><button class="pri" data-act="newev">Abend für heute anlegen</button></section>`;
+  const list=evs(),i=list.findIndex(e=>e.id===id),prev=list[i+1],next=list[i-1];
+  const act_=S.members.filter(m=>m.active||ev.att[m.id]);
+  const pres=act_.filter(m=>isP(ev.att[m.id]));
+    const lab=future(ev)?{a:'zugesagt',e:'abgesagt'}:{a:'anwesend',z:'zu spät',e:'entschuldigt',u:'unentschuldigt'};
+  const modes=future(ev)?[['a','zugesagt'],['e','abgesagt'],['','offen']]:[['a','anwesend'],['z','zu spät'],['e','entschuldigt'],['u','unentschuldigt'],['','offen']];
+  const mode=modes.some(x=>x[0]===attMode)?attMode:'a';
+  const attHTML=act_.map(m=>{const s=ev.att[m.id]||'';return`<button class="chip ${s}" data-act="att" data-m="${m.id}"><span>${esc(m.name)}</span><small>${s?lab[s]+(s==='u'&&S.absentFee?' · '+eur(S.absentFee):s==='z'&&S.lateFee?' · '+eur(S.lateFee):''):'offen'}</small></button>`}).join('');
+  const pc=penC(ev),dc=drkC(ev),fut=future(ev),dw=daywin(ev);
+  const tbl=(items,k,tot,more)=>pres.length?`<div class="scroll"><table class="tally"><thead><tr><th>Name</th>${items.map(p=>`<th class="n">${esc(p.name)}<small>${esc(p.pump&&!p.price?'König gibt Runde':pl(p))}</small></th>`).join('')}${more?'<th class="n">Alle Strafen</th>':''}<th class="n">Heute</th></tr></thead><tbody>${pres.map(m=>`<tr><td><b>${esc(m.name)}</b></td>${items.map(p=>{const c=((ev[k]||{})[m.id]||{})[p.id]||0;return`<td class="c"><button class="${c?'':'z'}" data-act="tick" data-k="${k}" data-m="${m.id}" data-p="${p.id}" aria-label="${esc(m.name)}: ${esc(p.name)} ${minus?'abziehen':'hinzufügen'}">${c||'·'}</button></td>`}).join('')}${more?`<td class="c"><button class="more" data-act="pm" data-m="${m.id}">${(()=>{const o=ev.pen[m.id]||{},n=S.pens.filter(p=>!p.quick).reduce((a,p)=>a+(o[p.id]||0),0);return n?n+' weitere ›':'Strafe ›'})()}</button></td>`:''}<td class="n num" style="font-size:20px">${eur(tot[m.id]||0)}</td></tr>`).join('')}</tbody></table></div>`:`<p class="muted">Erst oben die Anwesenden antippen – dann erscheint hier die Strichliste.</p>`;
+  const pm=penM&&pres.find(m=>m.id===penM);
+  const sheet=pm?`<div class="sheet" data-act="pclose-bg"><div class="in" role="dialog" aria-modal="true" aria-label="Strafen für ${esc(pm.name)}"><div class="row" style="margin-bottom:8px"><h2 style="margin:0">${esc(pm.name)}</h2><span class="num" style="font-size:24px;color:var(--red)">${eur(pc[pm.id]||0)}</span><span class="sp"></span><button class="pri" data-act="pclose">Fertig</button></div><input id="psearch" placeholder="Strafe suchen …" style="width:100%;margin-bottom:6px" aria-label="Strafe suchen">${S.pens.map(p=>{const c=(ev.pen[pm.id]||{})[p.id]||0;return`<div class="prow" data-q="${esc((p.name+' '+p.ref).toLowerCase())}"><div><b>${esc(p.name)}</b><small>${esc(pl(p))}${p.ref?' · '+esc(p.ref):''}</small></div><div class="cnt"><button data-act="tick" data-k="pen" data-m="${pm.id}" data-p="${p.id}" data-d="-1" aria-label="${esc(p.name)} abziehen" ${c?'':'disabled'}>−</button><span class="num" style="width:2em;text-align:center;font-size:24px">${c||0}</span><button class="pri" data-act="tick" data-k="pen" data-m="${pm.id}" data-p="${p.id}" data-d="1" aria-label="${esc(p.name)} hinzufügen">+</button></div></div>`}).join('')}</div></div>`:'';
+  const corr=`<button class="${minus?'on':''}" data-act="minus" aria-pressed="${minus}">${minus?'Korrigieren: Tippen zieht ab':'Korrigieren'}</button>`;
+  const games=ev.games.map((g,gi)=>{const T=typ(g.type)||{name:'Spiel'};const r=res(g);const n=Object.keys(g.scores).filter(m=>mem(m)).length;
+    return`<a href="#spiel-${g.id}"><b class="num" style="font-size:28px;color:var(--mute)">${gi+1}</b><div><h3>${esc(T.name)}</h3><span class="muted">${n?n+' Spieler · ':''}${r.w.length?'Sieg: '+esc(r.w.map(nm).join(', ')):'noch keine Ergebnisse'}</span></div><span class="go" style="display:flex;align-items:center;gap:10px">${g.done||ev.closed?'<span class="tag l">beendet</span>':'<span class="tag run">läuft</span>'}<span style="color:var(--red);font-weight:600">${g.done||ev.closed?'Ansehen':'Weiter'} ›</span></span></a>`}).join('');
+  return`${S.sample?'<p class="note">Beispieldaten zum Ausprobieren. Unter <a href="#verein">Einstellungen</a> mit einem Klick entfernen.</p>':''}
+  <div class="evh"><button class="nav1" data-act="go" data-e="${prev?prev.id:''}" ${prev?'':'disabled'} aria-label="Vorheriger Abend">‹</button><div class="ttl"><div class="muted">${esc(fd(ev.date,{weekday:'long'}))}${ev.time?' · '+esc(ev.time)+' Uhr':''}${ev.closed?' · beendet':''}</div><div class="day num">${esc(fd(ev.date,{day:'numeric',month:'long',year:'numeric'}))}</div></div><button class="nav1" data-act="go" data-e="${next?next.id:''}" ${next?'':'disabled'} aria-label="Nächster Abend">›</button></div>
+  <details class="evedit"${evEdit?' open':''}><summary>Datum, Uhrzeit · neuer Abend</summary><div class="row"><label>Datum<input type="date" id="ev-date" data-f="date" value="${esc(ev.date)}"></label><label>Uhrzeit<input id="ev-time" data-f="time" value="${esc(ev.time)}" placeholder="20:00–23:00" style="width:130px"></label><span class="sp"></span><button class="pri" data-act="newev">Neuer Abend</button></div></details>
+  ${fut?`<div class="figs"><div class="fig1"><b>${pres.length}</b><span>Zusagen</span></div><div class="fig1"><b>${act_.filter(m=>ev.att[m.id]==='e').length}</b><span>Absagen</span></div><div class="fig1"><b>${act_.filter(m=>!ev.att[m.id]).length}</b><span>noch offen</span></div></div>`:`<div class="figs"><div class="fig1"><b>${pres.length} / ${act_.length}</b><span>anwesend</span></div><div class="fig1${dw.length>1?' long':''}"><b>${dw.length?esc(dw.map(nm).join(', ')):'–'}</b><span>Königskegel${dw.length?' · '+Math.max(...dw.map(m=>ev.games.filter(g=>res(g).w.includes(m)).length))+' Sieg'+(Math.max(...dw.map(m=>ev.games.filter(g=>res(g).w.includes(m)).length))===1?'':'e'):''}</span></div><div class="fig1"><b>${eur(sum(pc))}</b><span>Strafen heute</span></div></div>`}
+  ${(()=>{const run=fut||ev.closed?null:ev.games.slice().reverse().find(g=>!g.done);return run?`<a class="runcard" href="#spiel-${run.id}"><span class="tag run">läuft</span><b>${esc((typ(run.type)||{name:'Spiel'}).name)}</b><span class="sp"></span><span class="go">Weiter ›</span></a>`:''})()}
+  ${fut?'':`<div class="bz-top"><a class="btn" href="#bilanz-${ev.id}">Statistik</a>${ev.closed?'':`<a class="btn" href="#bilanz-${ev.id}">Abend beenden …</a>`}</div>${stechHTML(ev)}`}
+  ${bdayHTML(ev)}
+  ${(()=>{const open=fut||attOpen===true||(attOpen===null&&act_.some(m=>!ev.att[m.id]));if(open)return'';const cnt=modes.filter(x=>x[0]).map(([k,t])=>[act_.filter(m=>ev.att[m.id]===k).length,t]).filter(x=>x[0]).map(x=>x[0]+' '+x[1]).join(' · ');return`<section class="attmini"><div class="row"><div class="sp"><h2 style="margin:0">Anwesenheit</h2><div class="muted">${esc(cnt)}</div></div><button data-act="attopen">Ändern</button></div></section>${'<!'+'--'}`})()}
+  <section><div class="row" style="margin-bottom:10px"><h2 style="margin:0">${fut?'Zu- und Absagen':'Anwesenheit'}</h2><span class="sp"></span><button data-act="allin">${fut?'Alle zusagen':'Alle anwesend'}</button>${!fut&&!act_.some(m=>!ev.att[m.id])?'<button class="pri" data-act="attclose">Fertig</button>':''}</div><div class="seg" role="group" aria-label="Status zum Eintragen">${modes.map(([k,t])=>`<button data-act="mode" data-k="${k}" aria-pressed="${k===mode}">${t}<i>${act_.filter(m=>(ev.att[m.id]||'')===k).length}</i></button>`).join('')}<span class="muted" style="align-self:center">Status wählen, dann Namen antippen</span></div><div class="chips">${attHTML||'<p class="muted">Noch keine Mitglieder – unter Einstellungen anlegen.</p>'}</div></section>${(fut||attOpen===true||(attOpen===null&&act_.some(m=>!ev.att[m.id])))?'':'--'+'>'}
+  ${fut?`<p class="note">Das ist ein kommender Termin. Am Kegelabend selbst erscheint hier auch die Strafenliste; die Zusagen gelten dann als „anwesend“.</p><section><div class="row" style="margin-bottom:12px"><h2 style="margin:0">Spiele</h2><span class="sp"></span><a class="btn pri" href="#spielwahl-${ev.id}" style="display:inline-flex;align-items:center;text-decoration:none;background:var(--ink);color:var(--bg)">Spiel auswählen</a></div><div class="glist">${games||'<p class="muted">Noch kein Spiel. Über „Spiel auswählen“ eins aus der Liste starten – Ergebnisse trägst du auf der Spielseite ein.</p>'}</div></section>`:`<section><div class="row" style="margin-bottom:12px"><h2 style="margin:0">Spiele</h2><span class="sp"></span><a class="btn pri" href="#spielwahl-${ev.id}" style="display:inline-flex;align-items:center;text-decoration:none;background:var(--ink);color:var(--bg)">Spiel auswählen</a></div><div class="glist">${games||'<p class="muted">Noch kein Spiel. Über „Spiel auswählen“ eins aus der Liste starten – Ergebnisse trägst du auf der Spielseite ein.</p>'}</div></section>
+  <section><div class="row" style="margin-bottom:10px"><h2 style="margin:0">Strafen</h2><span class="sp"></span>${S.pens.some(p=>p.ref==='Geschenk')?'<button data-act="giftopen">Geschenk buchen</button>':''}${corr}</div>${giftUI(ev)}${tbl(S.pens.filter(p=>p.quick),'pen',pc,true)}${sheet}</section>`}
+  <div class="row"><span class="sp"></span><button class="red" data-act="delev" data-e="${ev.id}">Diesen Abend löschen</button></div>`;
+}
+
+function vWahl(eid){
+  const ev=S.evenings.find(e=>e.id===eid);if(!ev)return'<section><p class="muted">Abend nicht gefunden.</p></section>';
+  return`<div class="row" style="margin-bottom:16px"><a href="#abend-${ev.id}" class="btn" style="text-decoration:none;display:inline-flex;align-items:center">‹ Zurück zum Abend</a><span class="muted">${esc(fd(ev.date))}</span></div><h2 style="font-size:36px">Welches Spiel?</h2><p class="muted" style="margin-top:-6px">Antippen startet das Spiel für alle Anwesenden. Regeln und Spiele lassen sich unter Einstellungen anpassen.</p>
+  <div class="gl">${S.types.map(T=>`<button class="gc" data-act="start" data-t="${T.id}"><h3>${esc(T.name)}</h3><p>${esc(T.rule||'')}</p><span class="tag l" style="align-self:flex-start">${esc(gInfo(T))}</span><span class="go">Spiel starten ›</span></button>`).join('')}</div>`;
+}
+
+function vSpiel(gid){
+  const ev=gEv(gid);if(!ev)return'<section><p class="muted">Dieses Spiel gibt es nicht mehr.</p><a href="#abend">Zum Abend</a></section>';
+  const g=ev.games.find(x=>x.id===gid),T=typ(g.type)||{name:'Spiel',kind:'points'},r=res(g),gi=ev.games.indexOf(g)+1;
+  const pl=S.members.filter(m=>isP(ev.att[m.id])||g.scores[m.id]!=null);
+  const tag=m=>(r.w.includes(m)?' <span class="tag w">Sieg</span>':'')+(r.l.includes(m)&&T.fee?' <span class="tag l">zahlt '+eur(T.fee)+'</span>':'');
+  let entry;const n=Math.max(1,T.throws||(T.kind==='ladder'?9:T.kind==='digits'?3:10));const TH=m=>Array.isArray(g.th[m])?g.th[m]:[];
+  const resCell=m=>`<td class="n num" style="font-size:24px">${g.scores[m]??'–'}</td>`;
+  if(T.kind==='sum'){
+    const hd=i=>T.split&&T.split<n?(i<T.split?'V'+(i+1):'A'+(i-T.split+1)):i+1;
+    entry=`<div class="scroll"><table class="thr tally"><thead><tr><th style="text-align:left">Name</th>${Array.from({length:n},(_,i)=>`<th>${hd(i)}</th>`).join('')}<th class="n">Holz</th></tr></thead><tbody>${pl.map(m=>{const th=TH(m.id);return`<tr><td><b>${esc(m.name)}</b>${tag(m.id)}</td>${Array.from({length:n},(_,i)=>`<td><input class="tw" id="w-${g.id}-${m.id}-${i}" data-f="thr" data-m="${m.id}" data-i="${i}" inputmode="numeric" maxlength="1" value="${th[i]??''}" aria-label="${esc(m.name)} Wurf ${hd(i)}"></td>`).join('')}${resCell(m.id)}</tr>`}).join('')}</tbody></table></div><p class="muted">Pro Wurf die gefallenen Kegel (0–9) eintippen – der Cursor springt automatisch weiter.${T.split&&T.split<n?` V = in die Vollen, A = Abräumen.`:''}</p>`;}
+  else if(T.kind==='digits'){
+    const PL=['Einer','Zehner','Hunderter','Tausender','Zehntausender'];const lab=i=>PL[n-1-i]||('Stelle '+(i+1));
+    entry=`<table>${pl.map(m=>{const th=TH(m.id);return`<tr><td><b>${esc(m.name)}</b>${tag(m.id)}</td><td><div class="dig">${Array.from({length:n},(_,i)=>`<label>${lab(i)}<input id="d-${g.id}-${m.id}-${i}" data-f="dig" data-m="${m.id}" data-i="${i}" inputmode="numeric" maxlength="1" value="${th[i]??''}" aria-label="${esc(m.name)} ${lab(i)}"></label>`).join('')}<span class="res">${g.scores[m.id]??'–'}</span></div></td></tr>`}).join('')}</table><p class="muted">Nach jedem Wurf die Kegelzahl in das Feld tippen, das der Spieler wählt. Die Hausnummer rechnet die App aus.</p>`;}
+  else if(T.kind==='marks'){
+    const L=['–','K','9'];
+    entry=`<div class="scroll"><table class="thr tally"><thead><tr><th style="text-align:left">Name</th>${Array.from({length:n},(_,i)=>`<th>${i+1}</th>`).join('')}<th class="n">Punkte</th></tr></thead><tbody>${pl.map(m=>{const th=TH(m.id);return`<tr><td><b>${esc(m.name)}</b>${tag(m.id)}</td>${Array.from({length:n},(_,i)=>{const v=th[i];return`<td><button class="mk ${v==null?'':'v'+v}" data-act="mark" data-m="${m.id}" data-i="${i}" aria-label="${esc(m.name)} Wurf ${i+1}: ${v==null?'offen':['nichts','Kranz','alle Neune'][v]}">${v==null?'·':L[v]}</button></td>`}).join('')}${resCell(m.id)}</tr>`}).join('')}</tbody></table></div><p class="muted">Antippen wechselt: · offen → K Kranz (1 Punkt) → 9 alle Neune (2 Punkte) → – nichts.</p>`;}
+  else if(T.kind==='guess'){
+    entry=`<div class="scroll"><table class="thr tally"><thead><tr><th style="text-align:left">Name</th>${Array.from({length:n},(_,i)=>`<th>${i+1}</th>`).join('')}<th class="n">Treffer</th></tr></thead><tbody>${pl.map(m=>{const th=TH(m.id);return`<tr><td><b>${esc(m.name)}</b>${tag(m.id)}</td>${Array.from({length:n},(_,i)=>{const x=Array.isArray(th[i])?th[i]:[null,null];const hit=x[0]!=null&&x[0]===x[1];return`<td><div class="gs"><input class="${hit?'hit':''}" id="ga-${g.id}-${m.id}-${i}" data-f="gs" data-m="${m.id}" data-i="${i}" data-j="0" inputmode="numeric" maxlength="1" value="${x[0]??''}" placeholder="A" aria-label="${esc(m.name)} Wurf ${i+1} Ansage"><input class="${hit?'hit':''}" id="gf-${g.id}-${m.id}-${i}" data-f="gs" data-m="${m.id}" data-i="${i}" data-j="1" inputmode="numeric" maxlength="1" value="${x[1]??''}" placeholder="G" aria-label="${esc(m.name)} Wurf ${i+1} gefallen"></div></td>`}).join('')}${resCell(m.id)}</tr>`}).join('')}</tbody></table></div><p class="muted">Oben (A) die Ansage, unten (G) die gefallenen Kegel. Stimmt beides überein, gibt es einen Treffer.</p>`;}
+  else if(T.kind==='ladder'){
+    const sl=k=>(T.step||'Stufe {k}').replace('{k}',k);
+    entry=pl.map(m=>{const a=TH(m.id),st=a[0]||0,w=a[1]||0,fin=st>=n;return`<div class="lad"><div><b>${esc(m.name)}</b>${tag(m.id)}<div class="muted">${fin?`fertig in <b>${w}</b> Würfen`:`${w} Würfe · jetzt: <b style="color:var(--ink)">${esc(sl(st+1))}</b>`}</div><div class="st">${Array.from({length:n},(_,k)=>`<i class="${k<st?'d':k===st&&!fin?'c':''}">${k+1}</i>`).join('')}</div></div><div class="bt">${fin?`<button data-act="lad" data-m="${m.id}" data-h="-1">Korrigieren</button>`:`<button data-act="lad" data-m="${m.id}" data-h="0">Daneben</button><button class="pri" data-act="lad" data-m="${m.id}" data-h="1">Geschafft</button>`}</div></div>`}).join('')+`<p class="muted">Pro Wurf „Geschafft“ oder „Daneben“ antippen – die App zählt Würfe und Stufen. Vertippt? Oben „Rückgängig“.</p>`;}
+  else if(T.kind==='count'){
+    entry=`<table>${pl.map(m=>`<tr><td><b>${esc(m.name)}</b>${tag(m.id)}</td><td><div class="cnt"><button data-act="cnt" data-m="${m.id}" data-d="-1" aria-label="Ein Wurf weniger">−</button><input id="c-${g.id}-${m.id}" data-f="gsc" data-m="${m.id}" inputmode="numeric" value="${g.scores[m.id]??''}" aria-label="Würfe ${esc(m.name)}"><button class="pri" data-act="cnt" data-m="${m.id}" data-d="1" aria-label="Ein Wurf mehr">+</button></div></td></tr>`).join('')}</table><p class="muted">Jeden Wurf mit + zählen oder die Zahl direkt eintippen.</p>`;}
+  else if(T.kind==='winner')entry=`<p>Dieses Spiel wird an der Tafel gespielt. Hier nur rechts unter <b>„Gewinner“</b> antippen, wer gewonnen hat.</p>`;
+  else if(T.kind==='fox'){
+    const done=pl.filter(m=>g.th[m.id]!=null).length;
+    entry=pl.map((f,i)=>{const v=g.th[f.id];return`<div class="lad"><div><b class="num" style="font-size:22px;color:var(--mute)">${i+1}.</b> <b>Fuchs: ${esc(f.name)}</b>${tag(f.id)}<div class="muted">${v==null?'läuft noch – Fuchs startet mit 20 Holz Vorsprung':v==='-'?'entkommen – der Fuchs gewinnt die Runde':'gefangen – alle anderen gewinnen die Runde'}</div></div><div class="wins"><button data-act="fox" data-fx="${f.id}" data-c="c" aria-pressed="${v!=null&&v!=='-'}">Gefangen</button><button data-act="fox" data-fx="${f.id}" data-c="-" aria-pressed="${v==='-'}">Entkommen</button></div></div>`}).join('')+`<p class="muted">Jeder ist einmal Fuchs und startet mit 20 Holz Vorsprung, gespielt wird in die Vollen. Sobald ein Jäger den Fuchs überbietet, ist er gefangen. Entkommt der Fuchs, gewinnt er die Runde (1 Punkt), wird er gefangen, bekommen alle anderen 1 Punkt. ${done}/${pl.length} Runden eingetragen.</p>`;}
+  else entry=`<table>${pl.map(m=>`<tr><td><b>${esc(m.name)}</b>${tag(m.id)}</td><td class="n"><div class="cnt"><input id="c-${g.id}-${m.id}" data-f="gsc" data-m="${m.id}" inputmode="decimal" value="${g.scores[m.id]??''}" aria-label="Ergebnis ${esc(m.name)}" style="width:110px"></div></td></tr>`).join('')}</table>`;
+  const done=pl.filter(m=>g.scores[m.id]!=null).sort((a,b)=>T.low?g.scores[a.id]-g.scores[b.id]:g.scores[b.id]-g.scores[a.id]);
+  let place=0,prev=null;
+  const rank=done.map((m,i)=>{const v=g.scores[m.id];if(v!==prev){place=i+1;prev=v}return`<div class="rank${r.w.includes(m.id)?' w':''}"><b class="pl">${place}.</b><span>${esc(m.name)}${tag(m.id)}</span><span class="num" style="font-size:22px">${v}</span></div>`}).join('');
+  return`<div class="row" style="margin-bottom:16px"><a href="#abend-${ev.id}" class="btn" style="text-decoration:none;display:inline-flex;align-items:center">‹ Zurück zum Abend</a><span class="muted">${esc(fd(ev.date))} · Spiel ${gi}</span></div>
+  ${g.done&&!ev.closed?`<div class="closed"><span>Spiel beendet${r.w.length?' · Sieg: '+esc(r.w.map(nm).join(', ')):''}. Einträge sind gesperrt.</span><span class="sp"></span><button data-act="gamereopen" data-g="${g.id}">Wieder öffnen</button></div>`:''}
+  <h2 style="font-size:clamp(34px,5vw,46px);margin-bottom:6px">${esc(T.name)}</h2><p style="margin:0 0 6px;max-width:70ch">${esc(T.rule||'')}</p><p class="muted" style="margin:0 0 16px">${esc(gInfo(T))}</p>
+  ${pl.length?'':'<p class="note">Noch niemand als anwesend eingetragen – erst auf der Abendseite die Anwesenheit setzen.</p>'}
+  <div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,${['sum','marks','guess'].includes(T.kind)?'560px':'360px'}),1fr))"><section><h2>Eintragen</h2>${entry}</section><section><h2>Gewinner</h2><div class="wins">${pl.map(m=>`<button data-act="win" data-m="${m.id}" aria-pressed="${r.w.includes(m.id)}">${esc(m.name)}</button>`).join('')||'<span class="muted">Noch keine Spieler.</span>'}</div><p class="muted" style="margin:8px 0 0">${Array.isArray(g.win)&&g.win.length?`Von Hand festgelegt. <button data-act="winauto" style="min-height:36px;padding:4px 12px;margin-left:6px">Automatisch ermitteln</button>`:'Wird aus den Ergebnissen ermittelt – oder hier den Gewinner direkt antippen.'}</p></section><section><h2>Stand</h2>${rank||'<p class="muted">Sobald Ergebnisse da sind, steht hier die Reihenfolge.</p>'}<div class="row" style="margin-top:16px">${g.done||ev.closed?`<a class="btn pri" href="#spielwahl-${ev.id}" style="text-decoration:none;display:inline-flex;align-items:center;background:var(--ink);color:var(--bg)">Nächstes Spiel</a>`:`<button class="pri endg" data-act="gameend" data-g="${g.id}">Spiel beenden</button>`}</div></section></div>
+  <div class="row"><span class="sp"></span><button class="red" data-act="delgame" data-g="${g.id}">Spiel löschen</button></div>`;
+}
+
+const AMT=/(\d{1,3}(?:[.,]\d{1,2})?)\s*(?:€|euro\b|eur\b)|€\s*(\d{1,3}(?:[.,]\d{1,2})?)|(\d{1,3})\s*(?:cent\b|ct\b)/i;
+const isHead=l=>/^\s*(#{1,3}\s|§\s*\d+)/.test(l);
+function findPens(text){
+  const out=[];let ref='';
+  for(let l of String(text||'').split(/\r?\n/)){
+    const raw=l.trim();if(!raw)continue;
+    if(isHead(raw)){const m=raw.match(/§\s*\d+[a-z]?/i);ref=m?m[0].replace(/\s+/,' '):raw.replace(/^#+\s*/,'').slice(0,30)}
+    const m=raw.match(AMT);if(!m)continue;
+    const price=m[3]?+m[3]:toC(m[1]||m[2]);
+    let name=raw.replace(AMT,' ').replace(/^#+\s*/,'').replace(/^§\s*\d+[a-z]?\.?\s*/i,'').replace(/^[-•*–\d.)\s]+/,'').replace(/\b(kostet|kosten|beträgt|betragen|zahlt|zahlen|je|pro|jeweils|eine Strafe von|Strafe von|Strafe|wird mit|werden mit|bestraft|geahndet)\b/gi,' ').replace(/[:=–-]\s*$/,'').replace(/\s{2,}/g,' ').replace(/^[\s:,.–-]+|[\s:,.–-]+$/g,'').trim();
+    if(name.length>60)name=name.slice(0,57).replace(/\s\S*$/,'')+' …';
+    if(!name)name='Strafe';
+    out.push({name,price,ref,on:!S.pens.some(p=>p.name.toLowerCase()===name.toLowerCase()),src:raw});
+  }
+  return out;
+}
+function statHTML(text){
+  let h='',list=false,para=[],k=0;const toc=[];
+  const fmt=t=>esc(t).replace(new RegExp(AMT.source,'gi'),x=>`<b class="amt">${x}</b>`);
+  const flush=()=>{if(para.length){h+=`<p>${para.map(fmt).join('<br>')}</p>`;para=[]}if(list){h+='</ul>';list=false}};
+  for(const l of String(text).split(/\r?\n/)){const t=l.trim();
+    if(!t){flush();continue}
+    if(isHead(t)){flush();const id='sh'+(k++);const tt=t.replace(/^#+\s*/,'');toc.push([id,tt]);h+=`<h3 id="${id}">${fmt(tt)}</h3>`;continue}
+    if(/^[-•*–]\s+/.test(t)){if(para.length){h+=`<p>${para.map(fmt).join('<br>')}</p>`;para=[]}if(!list){h+='<ul>';list=true}h+=`<li>${fmt(t.replace(/^[-•*–]\s+/,''))}</li>`;continue}
+    if(list){h+='</ul>';list=false}para.push(t)}
+  flush();return{h,toc};
+}
+function vStat(){
+  if(statEdit)return`<section><div class="row" style="margin-bottom:10px"><h2 style="margin:0">Statuten bearbeiten</h2><span class="sp"></span><button data-act="scancel">Abbrechen</button><button class="pri" data-act="ssave">Speichern</button></div><p class="muted" style="margin-top:0">Überschriften mit „§ 1 …“ oder „# …“ beginnen, Aufzählungen mit „- “. Beträge wie „0,50 €“ werden hervorgehoben und als Strafe erkannt.</p><textarea id="stat-t" spellcheck="true" style="min-height:60vh;font-size:16px;line-height:1.5" placeholder="§ 1 Name&#10;Der Kegelclub heißt Volle Pinne.&#10;&#10;§ 5 Strafen&#10;- Pudel: 0,20 €&#10;- Zu spät ab 20:15 Uhr: 1,00 €">${esc(S.statuten)}</textarea></section>`;
+  if(!S.statuten.trim())return`<section style="max-width:720px"><h2>Statuten</h2><p>Hier stehen eure Vereinsregeln, immer griffbereit am Kegelabend. Aus den Beträgen in den Statuten kann die App direkt euren Strafenkatalog erstellen.</p><button class="pri" data-act="sedit">Statuten eintragen</button></section>`;
+  const {h,toc}=statHTML(S.statuten);
+  const pr=props?`<section id="props"><h2>Gefundene Strafen</h2>${props.length?`<p class="muted" style="margin-top:-6px">Bitte prüfen: Namen kürzen, Beträge kontrollieren, Häkchen setzen. Gleichnamige Strafen im Katalog werden aktualisiert.</p>${props.map((x,i)=>`<div class="prop"><input type="checkbox" data-pr="${i}" data-k="on" ${x.on?'checked':''} aria-label="Übernehmen"><div><input data-pr="${i}" data-k="name" value="${esc(x.name)}" style="width:100%" aria-label="Name"><small class="muted" style="display:block;margin-top:2px">${esc(x.src)}</small></div><input data-pr="${i}" data-k="price" value="${cIn(x.price)}" inputmode="decimal" style="text-align:right" aria-label="Betrag"><input class="pref" data-pr="${i}" data-k="ref" value="${esc(x.ref)}" aria-label="Paragraf"></div>`).join('')}<div class="row" style="margin-top:12px"><span class="sp"></span><button data-act="sfind">Neu suchen</button><button class="pri" data-act="sadopt">Ausgewählte übernehmen</button></div>`:'<p class="muted">In den Statuten wurden keine Beträge gefunden (z. B. „0,50 €“).</p>'}</section>`:'';
+  return`<div class="row" style="margin-bottom:12px"><h2 style="margin:0;font-size:36px">Statuten</h2><span class="sp"></span><button data-act="sfind">Strafen daraus übernehmen</button><button data-act="sedit">Bearbeiten</button></div><p id="smsg" class="muted" style="margin:0 0 8px"></p>
+  ${toc.length>1?`<div class="toc">${toc.map(([id,t])=>`<button data-act="goto" data-id="${id}">${esc(t.length>28?t.slice(0,26)+'…':t)}</button>`).join('')}</div>`:''}
+  ${pr}<section><div class="statx">${h}</div></section>`;
+}
+
+const LOCK=new Set(['gameend','gamereopen','fox','stech','stechreset','giftopen','giftbook','att','allin','tick','pm','start','mark','lad','win','winauto','pumpopen','pump','cnt','delgame','minus','mode']);
+const kj=d=>String(d.slice(5)>='03-31'?+d.slice(0,4):+d.slice(0,4)-1);
+const kjL=y=>'Kegeljahr '+y+'/'+String((+y+1)%100).padStart(2,'0');
+function bdays(ev){const ds=S.evenings.map(e=>e.date).filter(d=>d<ev.date).sort();let from=ds[ds.length-1];if(!from){const x=pd(ev.date);x.setDate(x.getDate()-28);from=x.getFullYear()+'-'+pad(x.getMonth()+1)+'-'+pad(x.getDate())}
+  const out=[];S.members.filter(m=>m.active&&m.bday).forEach(m=>{const md=m.bday.slice(5);for(const y of [from.slice(0,4),ev.date.slice(0,4)]){const d=y+'-'+md;if(d>from&&d<=ev.date){out.push({m:m.id,d,age:+y-+m.bday.slice(0,4)});break}}});return out.sort((a,b)=>a.d.localeCompare(b.d))}
+const dm=d=>+d.slice(8)+'.'+(+d.slice(5,7))+'.';
+const givenBtn=(ev,k)=>{const on=!!(ev.given||{})[k];return`<button class="gv" data-act="given" data-e="${ev.id}" data-k="${k}" aria-pressed="${on}">${on?'✓ gegeben':'Gegeben'}</button>`};
+function bdayHTML(ev){const b=bdays(ev);if(!b.length)return'';return`<div class="note"><b>Geburtstagsrunde${b.length>1?'n':''}</b>${b.map(x=>`<div class="row" style="margin-top:6px;flex-wrap:nowrap"><span class="sp">${esc(nm(x.m))} (${x.age} Jahre am ${dm(x.d)}) – Runde Schnaps</span>${givenBtn(ev,'b:'+x.m)}</div>`).join('')}</div>`}
+const pl=p=>p.price?eur(p.price):(p.round||'Runde');
+const pumpP=()=>S.pens.find(x=>x.pump)||S.pens.find(x=>x.name==='Pumpe');
+const tclock=t=>new Date(t).toLocaleString('de-DE',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'});
+function lockBar(ev){return`<div class="closed"><span>Dieser Abend ist beendet (${esc(tclock(ev.closed))} Uhr). Einträge sind gesperrt.</span><span class="sp"></span><a href="#bilanz-${ev.id}" style="color:inherit">Statistik</a><button data-act="reopen" data-e="${ev.id}">Wieder öffnen</button></div>`}
+function bilanz(ev){
+  const P=pumpP(),pc=penC(ev),dw=daywin(ev);
+  const ids=[...new Set([...S.members.filter(m=>isP(ev.att[m.id])).map(m=>m.id),...Object.keys(pc).filter(m=>pc[m]>0)])].filter(m=>mem(m));
+  const rows=ids.map(m=>{const o=ev.pen[m]||{};const pumps=P?o[P.id]||0:0;let n=0;for(const k in o)if(!P||k!==P.id)if(pen(k))n+=o[k];
+    const wins=ev.games.filter(g=>res(g).w.includes(m)).length,last=ev.games.filter(g=>{const T=typ(g.type);return T&&T.fee&&res(g).l.includes(m)}).length;
+    n+=(ev.att[m]==='z'?1:0)+(ev.att[m]==='u'?1:0)+last;return{m,wins,last,pumps,n,amt:pc[m]||0}}).sort((a,b)=>b.wins-a.wins||b.amt-a.amt||nm(a.m).localeCompare(nm(b.m)));
+  const kinds=[];S.pens.forEach(p=>{let c=0;for(const m in ev.pen)if(mem(m))c+=(ev.pen[m]||{})[p.id]||0;if(c)kinds.push([p.name,c,c*p.price,p.price?'':(p.round||'Runde')])});
+  const cz=Object.keys(ev.att).filter(m=>mem(m)&&ev.att[m]==='z'),cu=Object.keys(ev.att).filter(m=>mem(m)&&ev.att[m]==='u'),ce=Object.keys(ev.att).filter(m=>mem(m)&&ev.att[m]==='e');
+  if(cz.length&&S.lateFee)kinds.push(['Zu spät',cz.length,cz.length*S.lateFee]);
+  if(cu.length&&S.absentFee)kinds.push(['Unentschuldigt gefehlt',cu.length,cu.length*S.absentFee]);
+  let lc=0,ls=0;ev.games.forEach(g=>{const T=typ(g.type);if(T&&T.fee){const l=res(g).l.filter(m=>mem(m)).length;lc+=l;ls+=l*T.fee}});if(lc)kinds.push(['Letzter im Spiel',lc,ls]);
+  kinds.sort((a,b)=>b[2]-a[2]);
+  const rounds=[];for(const m in ev.pen){if(!mem(m))continue;for(const k in ev.pen[m]){const q=pen(k);if(q&&!q.price&&!q.pump&&ev.pen[m][k])rounds.push([m,q.name,(q.round||'Runde')+(ev.pen[m][k]>1?' ×'+ev.pen[m][k]:''),'p:'+k+':'+m])}}
+  const pumpsTot=rows.reduce((a,r)=>a+r.pumps,0),mxP=Math.max(0,...rows.map(r=>r.pumps)),kingP=mxP?rows.filter(r=>r.pumps===mxP).map(r=>r.m):[];
+  bdays(ev).forEach(x=>rounds.push([x.m,'Geburtstag am '+dm(x.d),'Runde Schnaps','b:'+x.m]));
+  if(P&&P.round)kingP.forEach(m=>rounds.unshift([m,'Pumpenkönig',P.round.replace(/^Pumpenkönig:\s*/,''),'pk:'+m]));
+  const streak=kingP.filter(m=>{let n=0;for(const e of [...S.evenings].filter(e=>e.date<=ev.date&&Object.values(e.att).some(isP)).sort((a,b)=>b.date.localeCompare(a.date))){const o=Object.keys(e.pen).filter(x=>mem(x)).map(x=>[x,(e.pen[x]||{})[P.id]||0]);const mx=Math.max(0,...o.map(x=>x[1]));if(mx&&o.some(x=>x[0]===m&&x[1]===mx))n++;else break}return n>=3});
+  const mxA=Math.max(0,...rows.map(r=>r.amt)),kingA=mxA?rows.filter(r=>r.amt===mxA).map(r=>r.m):[];
+  const games=ev.games.map((g,i)=>{const T=typ(g.type)||{name:'Spiel'},r=res(g);const vals=Object.entries(g.scores).filter(([m])=>mem(m));const best=r.w.length&&g.scores[r.w[0]]!=null?g.scores[r.w[0]]:null;return{i:i+1,name:T.name,w:r.w,l:T.fee?r.l:[],fee:T.fee||0,best,n:vals.length}});
+  return{rows,kinds,dw,pumpsTot,kingP,mxP,kingA,mxA,games,cz,cu,ce,total:sum(pc),rounds,streak};
+}
+function bilanzText(ev,B){
+  const L=[(S.club||'Volle Pinne')+' – Kegelabend '+fd(ev.date,{weekday:'short',day:'numeric',month:'numeric',year:'numeric'})];
+  const act_=S.members.filter(m=>m.active||ev.att[m.id]);
+  L.push('Anwesend: '+act_.filter(m=>isP(ev.att[m.id])).length+' von '+act_.length);
+  if(B.dw.length)L.push('Königskegel: '+B.dw.map(nm).join(', ')+(daywin0(ev).length>1&&B.dw.length===1?' (nach Stechen)':''));
+  if(B.games.length){L.push('','Spiele:');B.games.forEach(g=>L.push(g.i+'. '+g.name+(g.w.length?' – Sieg: '+g.w.map(nm).join(', '):'')+(g.l.length?' – Letzter: '+g.l.map(nm).join(', '):'')))}
+  if(B.pumpsTot)L.push('','Pumpen: '+B.pumpsTot+(B.kingP.length?' (Pumpenkönig: '+B.kingP.map(nm).join(', ')+', '+B.mxP+')':''));
+  if(B.rounds.length){L.push('','Runden:');B.rounds.forEach(r=>L.push(nm(r[0])+' – '+r[1]+': '+r[2]+((ev.given||{})[r[3]]?' ✓ gegeben':'')))}
+  if(B.streak.length)L.push(B.streak.map(nm).join(', ')+' war 3-mal in Folge Pumpenkönig und setzt im Folgemonat aus.');
+  L.push('','Strafen gesamt: '+eur(B.total));
+  B.rows.filter(r=>r.amt).sort((a,b)=>b.amt-a.amt).forEach(r=>L.push(nm(r.m)+': '+eur(r.amt)));
+  if(B.ce.length)L.push('','Entschuldigt: '+B.ce.map(nm).join(', '));
+  if(B.cu.length)L.push('Unentschuldigt: '+B.cu.map(nm).join(', '));
+  return L.join('\n');
+}
+function vBilanz(id){
+  const ev=S.evenings.find(e=>e.id===id);if(!ev)return'<section><p class="muted">Abend nicht gefunden.</p></section>';
+  const B=bilanz(ev),act_=S.members.filter(m=>m.active||ev.att[m.id]),pres=act_.filter(m=>isP(ev.att[m.id])),open=act_.filter(m=>!ev.att[m.id]);
+  const names=a=>a.length?esc(a.map(nm).join(', ')):'–';
+  const table=B.rows.length?`<div class="scroll"><table class="bz"><thead><tr><th>Name</th><th class="n">Siege</th><th class="n">Letzter</th><th class="n">Pumpen</th><th class="n">Strafen</th><th class="n">Betrag</th></tr></thead><tbody>${B.rows.map(r=>`<tr class="${B.dw.includes(r.m)?'top':''}"><td class="me">${esc(nm(r.m))}${B.dw.includes(r.m)?' <span class="tag w">Königskegel</span>':''}${ev.att[r.m]==='z'?' <span class="tag l">zu spät</span>':''}</td><td class="n">${r.wins||'–'}</td><td class="n">${r.last||'–'}</td><td class="n">${r.pumps||'–'}</td><td class="n">${r.n||'–'}</td><td class="n num" style="font-size:20px">${eur(r.amt)}</td></tr>`).join('')}<tr><td><b>Gesamt</b></td><td class="n">${B.games.length?B.games.filter(g=>g.w.length).length:'–'}</td><td></td><td class="n"><b>${B.pumpsTot||'–'}</b></td><td></td><td class="n num" style="font-size:22px;color:var(--red)">${eur(B.total)}</td></tr></tbody></table></div>`:'<p class="muted">Noch niemand anwesend eingetragen.</p>';
+  const games=B.games.length?`<table><thead><tr><th>#</th><th>Spiel</th><th>Sieger</th><th class="n">Bestwert</th></tr></thead><tbody>${B.games.map(g=>`<tr><td>${g.i}</td><td><b>${esc(g.name)}</b><br><small class="muted">${g.n} Spieler</small></td><td>${names(g.w)}</td><td class="n num" style="font-size:20px">${g.best??'–'}</td></tr>`).join('')}</tbody></table>`:'<p class="muted">Heute wurde kein Spiel eingetragen.</p>';
+  const kinds=B.kinds.length?`<table><thead><tr><th>Strafe</th><th class="n">Anzahl</th><th class="n">Summe</th></tr></thead><tbody>${B.kinds.map(k=>`<tr><td>${esc(k[0])}</td><td class="n">${k[1]}</td><td class="n" style="white-space:normal">${k[3]?esc(k[3]):eur(k[2])}</td></tr>`).join('')}</tbody></table>`:'<p class="muted">Keine Strafen – vorbildlich.</p>';
+  const txt=bilanzText(ev,B);
+  const end=ev.closed?`<div class="closed" style="margin:0"><span>Beendet am ${esc(tclock(ev.closed))} Uhr. Einträge sind gesperrt.</span><span class="sp"></span><button data-act="reopen" data-e="${ev.id}">Wieder öffnen</button></div>`
+    :`<div class="endbar"><div><b style="font-size:18px">Abend abschließen</b><div class="muted">Sperrt Anwesenheit, Strafen, Pumpen und Spiele dieses Abends. Die Beträge stehen dann in der Kasse. Bei Bedarf lässt er sich wieder öffnen.</div></div><button class="pri" data-act="closeev" data-e="${ev.id}">Abend beenden</button></div>`;
+  return`<div class="row" style="margin-bottom:16px"><a href="#abend-${ev.id}" class="btn" style="text-decoration:none;display:inline-flex;align-items:center">‹ Zurück zum Abend</a><span class="muted">${esc(fd(ev.date))}${ev.time?' · '+esc(ev.time)+' Uhr':''}</span></div>
+  <h2 style="font-size:clamp(34px,5vw,46px);margin-bottom:12px">Statistik des Abends</h2>
+  <div class="figs"><div class="fig1"><b>${pres.length} / ${act_.length}</b><span>anwesend</span></div><div class="fig1"><b>${B.games.length}</b><span>Spiele</span></div><div class="fig1"><b>${B.pumpsTot}</b><span>Pumpen</span></div><div class="fig1"><b>${eur(B.total)}</b><span>Strafen gesamt</span></div></div>
+  ${stechHTML(ev)}
+  <section><h2>Auf einen Blick</h2><div class="hl"><div><small>Königskegel (meiste Siege)</small><b>${names(B.dw)}</b>${(()=>{const y=kj(ev.date),c={};S.evenings.filter(e=>kj(e.date)===y&&e.date<=ev.date).forEach(e=>daywin(e).forEach(m=>c[m]=(c[m]||0)+1));return B.dw.length?`<small style="margin-top:4px">${B.dw.map(m=>esc(nm(m))+': '+c[m]+'× im '+kjL(y)).join(' · ')}</small>`:''})()}</div><div><small>Pumpenkönig</small><b>${B.kingP.length?names(B.kingP)+' · '+B.mxP:'–'}</b></div><div><small>Höchste Strafe</small><b>${B.kingA.length?names(B.kingA)+' · '+eur(B.mxA):'–'}</b></div><div><small>Zu spät</small><b>${names(B.cz)}</b></div><div><small>Entschuldigt</small><b>${names(B.ce)}</b></div><div><small>Unentschuldigt</small><b>${names(B.cu)}</b></div></div>${open.length?`<p class="note" style="margin:12px 0 0">Noch ohne Status: ${names(open.map(m=>m.id))}. Auf der <a href="#abend-${ev.id}">Abendseite</a> eintragen, sonst zählen sie nicht.</p>`:''}</section>
+  ${B.rounds.length||B.streak.length?`<section><h2>Offene Runden</h2>${B.streak.length?`<p class="note">${names(B.streak)} war 3-mal in Folge Pumpenkönig und setzt laut Statuten im Folgemonat aus.</p>`:''}${B.rounds.length?`<table><tbody>${B.rounds.map(r=>`<tr><td><b>${esc(nm(r[0]))}</b></td><td>${esc(r[1])}</td><td class="n" style="white-space:normal">${esc(r[2])}</td><td class="n">${givenBtn(ev,r[3])}</td></tr>`).join('')}</tbody></table>`:''}</section>`:''}
+  <section><h2>Rangliste</h2>${table}<p class="muted" style="margin-bottom:0">Strafen = Anzahl aller Strafen ohne Pumpen, inkl. zu spät, unentschuldigt und Letzter im Spiel.</p></section>
+  <div class="grid2"><section><h2>Spiele</h2>${games}</section><section><h2>Strafen nach Art</h2>${kinds}</section></div>
+  <section><div class="row" style="margin-bottom:8px"><h2 style="margin:0">Zusammenfassung</h2><span class="sp"></span><button data-act="bzcopy">Text kopieren</button></div><p class="muted" style="margin-top:0">Zum Einfügen in die Gruppe.</p><textarea id="bz-txt" readonly style="min-height:180px;font-size:15px">${esc(txt)}</textarea><span id="bzmsg" class="muted"></span></section>
+  ${end}`;
+}
+
+function vAbende(){
+  const l=evs(),up=l.filter(future).reverse(),past=l.filter(e=>!future(e));
+  const row=e=>{const n=Object.values(e.att).filter(isP).length,dw=daywin(e);return`<a href="#abend-${e.id}"><b>${esc(fd(e.date))}</b><span class="num" style="font-size:20px">${eur(sum(penC(e)))}</span><span class="muted">${n} anwesend · ${e.games.length} Spiele${dw.length?' · Königskegel '+esc(dw.map(nm).join(', ')):''}${e.note?' · '+esc(e.note):''}</span><span class="muted" style="text-align:right">${e.closed?'beendet':'Strafen'}</span></a>`};
+  const urow=e=>{const a=Object.values(e.att);const o=S.members.filter(m=>m.active&&!e.att[m.id]).length;return`<a href="#abend-${e.id}"><b>${esc(fd(e.date))}${e.time?' · '+esc(e.time):''}</b><span class="num" style="font-size:20px;white-space:nowrap">${a.filter(v=>v==='a').length} ${a.filter(v=>v==='a').length===1?'Zusage':'Zusagen'}</span><span class="muted">${a.filter(v=>v==='e').length} abgesagt · ${o} offen${bdays(e).length?' · Geburtstagsrunde: '+esc(bdays(e).map(x=>nm(x.m)).join(', ')):''}${e.note?' · '+esc(e.note):''}</span><span></span></a>`};
+  return`<div class="grid2"><section><h2>Kommende Termine</h2><form data-form="termin" class="row" style="align-items:end;margin-bottom:8px"><label>Datum<input type="date" id="t-date" min="${today()}"></label><button class="pri">Termin anlegen</button></form>
+  <details style="margin-bottom:10px"><summary style="cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600">Terminserie anlegen</summary><form data-form="serie" class="row" style="align-items:end;padding:6px 0 10px"><label>Erster Termin<input type="date" id="s-date" value="${esc(nextSerie())}"></label><label>Alle … Wochen<input id="s-wk" value="4" inputmode="numeric" style="width:80px"></label><label>Anzahl<input id="s-n" value="13" inputmode="numeric" style="width:80px"></label><label>Uhrzeit<input id="s-time" value="${esc(S.defTime)}" style="width:130px"></label><button class="pri">Serie anlegen</button></form><p class="muted" style="margin:0">Termine, die es an einem Datum schon gibt, werden übersprungen.</p></details><div class="list">${up.map(urow).join('')||'<p class="muted">Kein Termin geplant. Leg den nächsten Kegelabend an und trag ein, wer zu- oder absagt.</p>'}</div></section>
+  <section><div class="row" style="margin-bottom:8px"><h2 style="margin:0">Vergangene Abende</h2><span class="sp"></span><button class="pri" data-act="newev">Abend für heute</button></div><div class="list">${past.map(row).join('')||'<p class="muted">Noch keine Abende.</p>'}</div></section></div>`;
+}
+
+function vAusw(){
+  const years=[...new Set(S.evenings.filter(e=>!future(e)).map(e=>kj(e.date)))].sort().reverse();
+  if(!years.length)return`<section><h2>Auswertung</h2><p class="muted">Sobald der erste Abend eingetragen ist, steht hier die Saison.</p></section>`;
+  if(!years.includes(Y))Y=years[0];
+  const E=S.evenings.filter(e=>kj(e.date)===Y&&!future(e)),n=E.length;
+  const st=S.members.map(m=>{let p=0,w=0,g=0,c=0,t=0,dr=0,lt=0;E.forEach(e=>{if(isP(e.att[m.id]))p++;if(e.att[m.id]==='z')lt++;c+=penC(e)[m.id]||0;dr+=drkC(e)[m.id]||0;if(daywin(e).includes(m.id))t++;e.games.forEach(x=>{const won=res(x).w.includes(m.id);if(won||(x.scores[m.id]!=null&&x.scores[m.id]!==''))g++;if(won)w++})});return{m,p,w,g,c,t,dr,lt}}).filter(s=>s.m.active||s.p||s.c);
+  st.sort((a,b)=>b.p-a.p||b.w-a.w||a.m.name.localeCompare(b.m.name));
+  const tot=st.reduce((a,s)=>a+s.c,0),avg=n?st.reduce((a,s)=>a+s.p,0)/n:0;
+  const topW=[...st].sort((a,b)=>b.t-a.t||b.w-a.w)[0],dtot=st.reduce((a,s)=>a+s.dr,0);
+  if(!pen(RK))RK=S.pens[0]?.id;
+  const rk=st.map(s=>({m:s.m,k:E.reduce((a,e)=>a+((e.pen[s.m.id]||{})[RK]||0),0)})).filter(x=>x.k).sort((a,b)=>b.k-a.k);
+  const mx=Math.max(1,...rk.map(x=>x.k));
+  return`<div class="row" style="margin-bottom:14px"><h2 style="margin:0">${esc(kjL(Y))}</h2><span class="muted">31. März – 30. März</span><span class="sp"></span><select id="yr" data-f="yr" aria-label="Kegeljahr">${years.map(y=>`<option value="${y}" ${y===Y?'selected':''}>${esc(kjL(y))}</option>`).join('')}</select></div>
+  <div class="figs"><div class="fig1"><b>${n}</b><span>Kegelabende</span></div><div class="fig1"><b>${avg.toLocaleString('de-DE',{maximumFractionDigits:1})}</b><span>Ø Anwesende</span></div><div class="fig1"><b>${eur(tot)}</b><span>Strafen gesamt</span></div><div class="fig1"><b>${topW&&topW.t?esc(topW.m.name):'–'}</b><span>meiste Königskegel${topW&&topW.t?' ('+topW.t+')':''}</span></div></div>
+  ${(()=>{const kk=st.filter(s=>s.t).sort((a,b)=>b.t-a.t||a.m.name.localeCompare(b.m.name)),km=kk.length?kk[0].t:1,lead=kk.filter(s=>s.t===km);return`<section><h2>Königskegel-Wertung</h2><p class="muted" style="margin-top:-6px">Den Königskegel bekommt an jedem Abend, wer die meisten Spiele gewonnen hat. Wer ihn im Kegeljahr am häufigsten holt, erhält 100 € aus der Kegelkasse; bei Gleichstand wird geteilt. Gleichstand an einem Abend entscheidet das Stechen.</p>${kk.length?kk.map((x,i)=>`<div class="row" style="margin:8px 0;flex-wrap:nowrap"><span style="width:8em">${x.t===km?'<b>':''}${esc(x.m.name)}${x.t===km?'</b>':''}</span><div class="bar sp"><i style="width:${x.t/km*100}%"></i></div><span class="num" style="width:2.5em;text-align:right;font-size:20px">${x.t}</span></div>`).join('')+`<p class="note" style="margin:12px 0 0">${lead.length>1?'Gleichstand: <b>'+esc(lead.map(s=>s.m.name).join(', '))+'</b>':'Vorne: <b>'+esc(lead[0].m.name)+'</b>'} – ${km}× Königskegel. Am Ende des Kegeljahres gibt es 100 € aus der Kasse${lead.length>1?' – bei Gleichstand geteilt: je <b>'+eur(Math.floor(10000/lead.length))+'</b>':''}.</p>`:'<p class="muted">In diesem Kegeljahr wurde noch kein Spiel gewonnen.</p>'}</section>`})()}
+  <div class="grid2"><section><h2>Anwesenheit &amp; Spiele</h2><div class="scroll"><table><thead><tr><th>Name</th><th>Anwesend</th><th class="n">Königs&shy;kegel</th><th class="n">Siege</th><th class="n">Strafen</th></tr></thead><tbody>${st.map(s=>`<tr><td>${esc(s.m.name)}</td><td><div class="row" style="flex-wrap:nowrap"><div class="bar sp"><i style="width:${n?s.p/n*100:0}%"></i></div><span class="num" style="white-space:nowrap">${s.p}/${n}${s.lt?` <span class="muted">· ${s.lt}× spät</span>`:''}</span></div></td><td class="n">${s.t}</td><td class="n">${s.w}<span class="muted"> / ${s.g}</span></td><td class="n">${eur(s.c)}</td></tr>`).join('')}</tbody></table></div></section>
+  <section><div class="row" style="margin-bottom:10px"><h2 style="margin:0">Rangliste</h2><span class="sp"></span><select id="rk" data-f="rk" aria-label="Strafe">${S.pens.map(p=>`<option value="${p.id}" ${p.id===RK?'selected':''}>${esc(p.name)}</option>`).join('')}</select></div>${rk.map((x,i)=>`<div class="row" style="margin:8px 0;flex-wrap:nowrap"><span style="width:7em">${i===0?'<b>':''}${esc(x.m.name)}${i===0?'</b>':''}</span><div class="bar sp"><i style="width:${x.k/mx*100}%"></i></div><span class="num" style="width:2.5em;text-align:right;font-size:20px">${x.k}</span></div>`).join('')||'<p class="muted">In diesem Kegeljahr noch nicht vorgekommen.</p>'}</section></div>`;
+}
+
+function vKasse(){
+  const ch={},dk={};S.evenings.forEach(e=>{const c=penC(e);for(const m in c)ch[m]=(ch[m]||0)+c[m];if(S.drinkKasse){const d=drkC(e);for(const m in d)dk[m]=(dk[m]||0)+d[m]}});const G=S.drinkKasse;
+  const pd_={};S.pays.forEach(p=>pd_[p.mid]=(pd_[p.mid]||0)+p.amt);
+  const rows=S.members.filter(m=>m.active||ch[m.id]||dk[m.id]||pd_[m.id]).map(m=>({m,s:ch[m.id]||0,d:dk[m.id]||0,c:(ch[m.id]||0)+(dk[m.id]||0),p:pd_[m.id]||0})).sort((a,b)=>(b.c-b.p)-(a.c-a.p));
+  const T=rows.reduce((a,r)=>({c:a.c+r.c,s:a.s+r.s,d:a.d+r.d,p:a.p+r.p}),{c:0,s:0,d:0,p:0});
+  const pays=[...S.pays].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,40);
+  return`<div class="figs"><div class="fig1"><b>${eur(T.p)}</b><span>in der Kasse (eingezahlt)</span></div><div class="fig1"><b style="color:var(--red)">${eur(T.c-T.p)}</b><span>noch offen</span></div><div class="fig1"><b>${eur(T.s)}</b><span>Strafen insgesamt</span></div>${G?`<div class="fig1"><b>${eur(T.d)}</b><span>Getränke insgesamt</span></div>`:''}</div>
+  <div class="grid2"><section><h2>Offene Beträge</h2><div class="scroll"><table><thead><tr><th>Name</th><th class="n">Strafen</th>${G?'<th class="n">Getränke</th>':''}<th class="n">Bezahlt</th><th class="n">Offen</th><th></th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.m.name)}</td><td class="n">${eur(r.s)}</td>${G?`<td class="n">${eur(r.d)}</td>`:''}<td class="n">${eur(r.p)}</td><td class="n" style="${r.c-r.p>0?'color:var(--red);font-weight:600':''}">${eur(r.c-r.p)}</td><td>${r.c-r.p>0?`<button data-act="payall" data-m="${r.m.id}" data-a="${r.c-r.p}">Begleichen</button>`:''}</td></tr>`).join('')}</tbody></table></div></section>
+  <section><h2>Zahlung eintragen</h2><form data-form="pay" class="row" style="align-items:end"><label>Mitglied<select id="pay-m">${S.members.map(m=>`<option value="${m.id}">${esc(m.name)}</option>`).join('')}</select></label><label>Betrag €<input id="pay-a" inputmode="decimal" placeholder="10,00" style="width:110px"></label><label>Datum<input type="date" id="pay-d" value="${today()}"></label><button class="pri">Eintragen</button></form>
+  <h3 style="margin:20px 0 6px">Letzte Zahlungen</h3><div class="scroll"><table><tbody>${pays.map(p=>`<tr><td>${esc(fd(p.date,{day:'numeric',month:'short',year:'numeric'}))}</td><td>${esc(nm(p.mid))}</td><td class="n">${eur(p.amt)}</td><td class="n"><button class="red" data-act="delpay" data-p="${p.id}" aria-label="Zahlung löschen">×</button></td></tr>`).join('')||'<tr><td class="muted">Noch keine Zahlungen.</td></tr>'}</tbody></table></div></section></div>`;
+}
+
+const PWA=!!window.KB_PWA;
+function bkHTML(){const lb=S.lastBackup?new Date(S.lastBackup).toLocaleString('de-DE',{day:'numeric',month:'numeric',year:'numeric',hour:'2-digit',minute:'2-digit'}):'';
+  return`<section class="bk"><h2>Sicherung</h2><p class="muted" style="margin-top:-4px">${PWA?'Alle Daten liegen nur auf diesem Gerät. Speichere regelmäßig eine Sicherung, z. B. in iCloud Drive – am besten nach jedem Kegelabend. Mit „Sicherung laden“ holst du sie zurück.':'Speichert alle Daten als Datei. Damit lässt sich das Kegelbuch in die Offline-App auf dem iPad übernehmen.'}</p><div class="row"><button class="pri" data-act="bksave"${PWA?'':' id="dlbtn"'}>Sicherung speichern</button>${PWA?'<button data-act="bkload">Sicherung laden</button>':''}<span class="muted">${lb?'Letzte Sicherung: '+esc(lb)+' Uhr':'Noch keine Sicherung gespeichert'}</span></div></section>`}
+function bkNote(v){if(!PWA)return'';
+  if(!S.members.length)return v==='verein'?'':`<section class="welcome"><h2>Willkommen im Kegelbuch</h2><p>Um eure bisherigen Daten zu übernehmen, lade die Sicherungsdatei aus dem bisherigen Kegelbuch.</p><div class="row"><button class="pri" data-act="bkload">Sicherung laden</button><a class="btn" href="#verein" style="text-decoration:none;display:inline-flex;align-items:center">Neu anfangen</a></div></section>`;
+  if(v==='abend'&&S.evenings.some(e=>e.closed&&e.closed>(S.lastBackup||0)))return`<div class="note row"><span class="sp">Abend beendet – jetzt eine Sicherung speichern?</span><button data-act="bksave">Sicherung speichern</button></div>`;return''}
+async function bkSave(){const fn='kegelbuch-'+today()+'.json',txt=JSON.stringify(S);
+  const done=()=>{S.lastBackup=Date.now();ls.set(KEY,JSON.stringify(S));render();toast('Sicherung gespeichert',true)};
+  try{
+    if(D){await D.save({filename:fn,data:txt});done();return}
+    const f=new File([txt],fn,{type:'application/json'});
+    if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});done();return}
+    const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=fn;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);done();
+  }catch(e){const c=e&&(e.code||e.name)||'';if(c==='declined'||c==='AbortError')return;toast('Sicherung konnte nicht gespeichert werden.',true)}}
+function bkLoad(){let i=$('#bkfile');if(!i){i=document.createElement('input');i.type='file';i.id='bkfile';i.accept='.json,application/json';i.hidden=true;document.body.appendChild(i);
+  i.addEventListener('change',()=>{const f=i.files[0];i.value='';if(!f)return;f.text().then(t=>{let o=null;try{o=JSON.parse(t)}catch(e){}
+    if(!o||!Array.isArray(o.members)||!Array.isArray(o.evenings)||!Array.isArray(o.pens)||!Array.isArray(o.types)){toast('Das ist keine Kegelbuch-Sicherung.',true);return}
+    const st=o.savedAt?new Date(o.savedAt).toLocaleDateString('de-DE'):'unbekannt';
+    ask(`Sicherung vom ${st} laden (${o.members.length} Mitglieder, ${o.evenings.length} Abende)? Alles, was jetzt auf diesem Gerät steht, wird dadurch ersetzt.`,'Sicherung laden',()=>{o.rev=Math.max(o.rev||0,S.rev||0)+1;o.lastBackup=Date.now();ls.set(KEY,JSON.stringify(o));ss.del('kb-undo');location.hash='abend';location.reload()})})})}
+  i.click()}
+function vVerein(){
+  return`${bkHTML()}<div class="grid2"><section><h2>Verein</h2><label>Name des Clubs<input id="club-n" data-f="club" value="${esc(S.club)}"></label><h3 style="margin:18px 0 8px">Mitglieder</h3>
+  <table><tbody>${S.members.map(m=>`<tr><td><input id="mn-${m.id}" data-f="mname" data-m="${m.id}" value="${esc(m.name)}" aria-label="Name" style="width:100%"></td><td><input type="date" id="mb-${m.id}" data-f="mbday" data-m="${m.id}" value="${esc(m.bday||'')}" aria-label="Geburtstag ${esc(m.name)}" style="width:150px"></td><td><label style="display:flex;gap:6px;align-items:center;white-space:nowrap"><input type="checkbox" id="ma-${m.id}" data-f="mact" data-m="${m.id}" ${m.active?'checked':''}>aktiv</label></td><td class="n"><button class="red" data-act="delm" data-m="${m.id}" aria-label="Mitglied löschen">×</button></td></tr>`).join('')}</tbody></table>
+  <form data-form="addm" class="row" style="margin-top:10px"><input id="new-m" placeholder="Neues Mitglied" class="sp" aria-label="Neues Mitglied"><button class="pri">Hinzufügen</button></form>
+  <p class="muted">Ausgetretene einfach auf „nicht aktiv“ setzen – ihre Abende und Strafen bleiben erhalten.</p></section>
+  <section style="grid-column:1/-1;order:-1"><h2>Strafenkatalog</h2><p class="muted" style="margin-top:-6px">„Strichliste“ = eigene Spalte zum schnellen Antippen. Alle anderen Strafen stehen am Abend unter „Strafe ›“.</p><div class="scroll"><table><thead><tr><th>Strafe</th><th class="n">Betrag</th><th>oder Runde</th><th>Strichliste</th><th></th></tr></thead><tbody>${S.pens.map(p=>`<tr><td><input id="pn-${p.id}" data-f="pname" data-p="${p.id}" value="${esc(p.name)}" aria-label="Strafe" style="width:100%;min-width:140px"></td><td class="n"><input id="pp-${p.id}" data-f="pprice" data-p="${p.id}" value="${cIn(p.price)}" inputmode="decimal" aria-label="Betrag in Euro" style="width:80px;text-align:right"> €</td><td><input id="po-${p.id}" data-f="pround" data-p="${p.id}" value="${esc(p.round||'')}" placeholder="–" aria-label="Runde statt Geld" style="width:100%;min-width:150px"></td><td style="text-align:center"><input type="checkbox" id="pq-${p.id}" data-f="pquick" data-p="${p.id}" ${p.quick?'checked':''} aria-label="In der Strichliste"></td><td class="n"><button class="red" data-act="delp" data-p="${p.id}" aria-label="Strafe löschen">×</button></td></tr>`).join('')}</tbody></table></div>
+  <form data-form="addp" class="row" style="margin-top:10px"><input id="new-p" placeholder="Neue Strafe" class="sp" aria-label="Neue Strafe"><input id="new-pp" placeholder="0,50" inputmode="decimal" style="width:90px" aria-label="Betrag"><button class="pri">Hinzufügen</button></form>
+  <div class="row" style="margin-top:14px"><label>Unentschuldigtes Fehlen (€)<input id="af" data-f="af" value="${cIn(S.absentFee)}" inputmode="decimal" style="width:110px"></label><label>Zu spät (€)<input id="lf" data-f="lf" value="${cIn(S.lateFee)}" inputmode="decimal" style="width:110px"></label></div><p class="muted">Beides wird automatisch über die Anwesenheit gebucht. Strafen mit 0 € und einer Runde werden gezählt und in der Statistik als offene Runde aufgeführt.</p></section>
+  <section><h2>Spiele</h2><p class="muted" style="margin-top:-6px">Name, Zählweise und Regeltext – so erscheinen sie in der Spieleliste.</p>${S.types.map(t=>`<div class="tedit"><div class="row"><input id="tn-${t.id}" data-f="tname" data-t="${t.id}" value="${esc(t.name)}" aria-label="Name des Spiels" class="sp" style="font-weight:600"><button class="red" data-act="delt" data-t="${t.id}" aria-label="Spiel löschen">×</button></div>
+  <div class="row"><select id="tk-${t.id}" data-f="tkind" data-t="${t.id}" aria-label="Zählweise">${Object.entries(KIND).map(([k,v])=>`<option value="${k}" ${t.kind===k?'selected':''}>${v}</option>`).join('')}</select>${NLAB[t.kind]?`<label style="display:flex;gap:6px;align-items:center">${NLAB[t.kind]}<input id="tt-${t.id}" data-f="tthr" data-t="${t.id}" value="${t.throws||(t.kind==='ladder'?9:t.kind==='digits'?3:10)}" inputmode="numeric" style="width:64px"></label>`:''}${t.kind==='sum'?`<label style="display:flex;gap:6px;align-items:center">davon Volle<input id="ts-${t.id}" data-f="tsplit" data-t="${t.id}" value="${t.split||''}" placeholder="–" inputmode="numeric" style="width:56px"></label>`:''}${t.kind==='ladder'?`<label style="display:flex;gap:6px;align-items:center">Stufe heißt<input id="tp-${t.id}" data-f="tstep" data-t="${t.id}" value="${esc(t.step||'')}" placeholder="Stufe {k}" style="width:150px"></label>`:''}<label style="display:flex;gap:6px;align-items:center;white-space:nowrap"><input type="checkbox" id="tl-${t.id}" data-f="tlow" data-t="${t.id}" ${t.low?'checked':''}>wenigste gewinnt</label></div>
+  <textarea id="tr-${t.id}" data-f="trule" data-t="${t.id}" aria-label="Regeln" style="min-height:64px">${esc(t.rule||'')}</textarea></div>`).join('')}
+  <form data-form="addt" class="row" style="margin-top:10px"><input id="new-t" placeholder="Neues Spiel" class="sp" aria-label="Neues Spiel"><button class="pri">Hinzufügen</button></form>
+  <button data-act="stdgames" style="margin-top:10px">Fehlende Standardspiele wieder hinzufügen</button></section>
+  <section><h2>Sicherung</h2><p class="muted">Alles wird automatisch in dieser App gesichert. Zusätzlich kannst du ab und zu eine Sicherungskopie ziehen.</p><div class="row"><button data-act="copy">Sicherung kopieren</button><button data-act="dl" id="dlbtn" hidden>Als Datei speichern</button></div>
+  <label style="margin-top:14px">Sicherung einspielen (Text einfügen)<textarea id="imp" spellcheck="false"></textarea></label><div class="row" style="margin-top:8px"><button data-act="imp">Einspielen</button><span id="impmsg" class="muted"></span></div>
+  ${S.sample?'<h3 style="margin:20px 0 8px">Beispieldaten</h3><p class="muted">Löscht Beispiel-Mitglieder, -Abende und -Zahlungen. Strafenkatalog und Spiele bleiben.</p><button class="red" data-act="clear">Beispieldaten entfernen</button>':''}</section></div>`;
+}
+
+function pumpUI(ev,P){
+  const act_=S.members.filter(m=>m.active||ev.att[m.id]);let pl=act_.filter(m=>isP(ev.att[m.id]));if(!pl.length)pl=act_;
+  const btn=`<button class="fab" data-act="pumpopen" aria-label="Pumpe eintragen">Pumpe +</button>`;
+  if(!pumpOpen)return btn;
+  return btn+`<div class="sheet" data-act="pumpbg"><div class="in" role="dialog" aria-modal="true" aria-label="Pumpe eintragen"><div class="row" style="margin-bottom:12px"><h2 style="margin:0">Pumpe – wer?</h2><span class="muted">${P.price?eur(P.price)+' je Pumpe':esc(P.round||'')}</span><span class="sp"></span><button data-act="pumpclose">Schließen</button></div><div class="pg">${pl.map(m=>{const c=(ev.pen[m.id]||{})[P.id]||0;return`<button data-act="pump" data-m="${m.id}"><span>${esc(m.name)}</span><i>${c||''}</i></button>`}).join('')}</div><p class="muted" style="margin-bottom:0">Ein Tipp auf den Namen trägt eine Pumpe ein. Die Zahl rechts sind die Pumpen dieses Abends.</p></div></div>`;
+}
+function giftUI(ev){
+  if(!giftOpen)return'';const gifts=S.pens.filter(p=>p.ref==='Geschenk'),G=giftOpen.p&&pen(giftOpen.p);
+  const act_=S.members.filter(m=>m.active);
+  const head=t=>`<div class="row" style="margin-bottom:12px"><h2 style="margin:0">${t}</h2><span class="sp"></span>${G?'<button data-act="giftback">‹ Zurück</button>':''}<button data-act="giftclose">Schließen</button></div>`;
+  const body=G?head(esc(G.name)+' · '+eur(G.price))+`<p style="margin-top:0"><b>Wer bekommt das Geschenk?</b> Alle anderen ${act_.length-1} aktiven Mitglieder zahlen je ${eur(G.price)}.</p><div class="pg">${act_.map(m=>`<button data-act="giftbook" data-m="${m.id}"><span>${esc(m.name)}</span></button>`).join('')}</div><p class="muted" style="margin-bottom:0">Auch wer heute fehlt, zahlt mit – der Betrag steht dann bei ihm in der Kasse.</p>`
+    :head('Geschenk buchen')+`<p style="margin-top:0">Wofür wird gesammelt?</p><div class="pg">${gifts.map(p=>`<button data-act="giftpick" data-p="${p.id}"><span>${esc(p.name)}</span><i>${eur(p.price)}</i></button>`).join('')}</div>`;
+  return`<div class="sheet" data-act="giftbg"><div class="in" role="dialog" aria-modal="true" aria-label="Geschenk buchen">${body}</div></div>`;
+}
+let toastT=0;
+function toast(t,noUndo){let el=$('#toast');if(!el){el=document.createElement('div');el.id='toast';el.setAttribute('role','status');document.body.appendChild(el)}el.innerHTML='<span></span>'+(noUndo?'':'<button data-act="toastundo">Rückgängig</button>');el.firstChild.textContent=t;el.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove('on'),4000)}
+function render(){
+  const [v,id]=route();
+  const ae=document.activeElement,fid=ae&&ae.id;
+  const sIn=$('.sheet .in'),sTop=sIn?sIn.scrollTop:0,sQ=$('#psearch')?.value||'';
+  $('#club').textContent=S.club||'Volle Pinne';
+  document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+(v.startsWith('spiel')||v==='bilanz'?'abend':v)));
+  const pev0=v==='spiel'?gEv(id):v==='abend'||v==='spielwahl'?S.evenings.find(e=>e.id===id):null;const locked=!!(pev0&&pev0.closed);const gdone=!locked&&v==='spiel'&&!!(pev0&&(pev0.games.find(g=>g.id===id)||{}).done);const pev=v==='spielwahl'||locked?null:pev0;const PP=S.pens.find(x=>x.pump)||S.pens.find(x=>x.name==='Pumpe');
+  $('#view').innerHTML=bkNote(v)+(pev&&PP&&!giftOpen?pumpUI(pev,PP):'')+(locked?lockBar(pev0):'')+(v==='bilanz'?vBilanz(id):v==='spielwahl'?vWahl(id):v==='spiel'?vSpiel(id):v==='abend'?vAbend(id):v==='abende'?vAbende():v==='auswertung'?vAusw():v==='kasse'?vKasse():v==='statuten'?vStat():vVerein());
+  if(gdone){$('#view').querySelectorAll('input,select,textarea').forEach(x=>x.disabled=true);$('#view').querySelectorAll('[data-act]').forEach(x=>{if(LOCK.has(x.dataset.act)&&!['delgame','gamereopen'].includes(x.dataset.act))x.disabled=true})}
+  if(locked){$('#view').querySelectorAll('input,select,textarea').forEach(x=>{if(!x.closest('.closed'))x.disabled=true});$('#view').querySelectorAll('[data-act]').forEach(x=>{if(LOCK.has(x.dataset.act))x.disabled=true})}
+  const db=$('#dlbtn');if(db)db.hidden=!D;
+  const nIn=$('.sheet .in');if(nIn){nIn.scrollTop=sTop;const ps=$('#psearch');if(sQ&&ps){ps.value=sQ;ps.dispatchEvent(new Event('input',{bubbles:true}))}}
+  if(fid){const el=document.getElementById(fid);if(el&&el!==document.activeElement)el.focus()}
+  status();
+}
+
+function nextSerie(){const u=evs().filter(future);if(!u.length)return today();const d=pd(u[0].date);d.setDate(d.getDate()+28);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
+function serie(start,wk,n,time){const out=[];const d=pd(start);for(let i=0;i<n;i++){const x=new Date(d);x.setDate(d.getDate()+wk*7*i);const ds=x.getFullYear()+'-'+pad(x.getMonth()+1)+'-'+pad(x.getDate());if(!S.evenings.some(e=>e.date===ds))out.push({id:uid(),date:ds,time,note:'',att:{},pen:{},drk:{},games:[]})}return out}
+function newTermin(date){if(!date)return;const t=S.evenings.find(e=>e.date===date);if(t){location.hash='abend-'+t.id;return}const id=uid();act(()=>S.evenings.push({id,date,time:S.defTime,note:'',att:{},pen:{},drk:{},games:[]}));location.hash='abend-'+id}
+function newEv(){const t=S.evenings.find(e=>e.date===today());if(t){location.hash='abend-'+t.id;return}const id=uid();act(()=>S.evenings.push({id,date:today(),time:S.defTime,note:'',att:{},pen:{},drk:{},games:[]}));location.hash='abend-'+id}
+const curEv=()=>{const r=route();return r[0]==='spiel'?gEv(r[1]):S.evenings.find(e=>e.id===r[1])};
+
+function start(){
+  $('#app').innerHTML=tplHTML;$('#pins').innerHTML=pinSVG();
+  render();
+  try{const k=JSON.parse(ss.get('kb-view'));ss.del('kb-view');if(k&&k.y)setTimeout(()=>scrollTo(0,k.y),30)}catch(e){}
+  addEventListener('hashchange',()=>{attOpen=null;render();scrollTo(0,0)});
+  document.addEventListener('toggle',e=>{if(e.target.classList&&e.target.classList.contains('evedit'))evEdit=e.target.open},true);
+  document.addEventListener('click',e=>{
+    const b=e.target.closest('[data-act]');if(!b)return;const d=b.dataset,ev=curEv();
+    if(ev&&ev.closed&&LOCK.has(d.act)){toast('Abend ist beendet – zum Ändern erst „Wieder öffnen“.',true);return}
+    switch(d.act){
+      case 'closeev':{const E=S.evenings.find(x=>x.id===d.e);if(!E)break;const o=S.members.filter(m=>m.active&&!E.att[m.id]).length;ask('Abend vom '+fd(E.date)+' beenden? Danach sind die Einträge gesperrt.'+(o?' Achtung: '+o+' Mitglieder haben noch keinen Status.':'')+(daywin(E).length>1?' Achtung: Beim Königskegel ist das Stechen noch nicht eingetragen.':''),'Abend beenden',()=>{pumpOpen=false;penM=null;act(()=>E.closed=Date.now())});break}
+      case 'gameend':{const g=ev.games.find(x=>x.id===d.g);if(!g)break;const T=typ(g.type)||{name:'Spiel'},w=res(g).w;ask(`„${T.name}“ beenden? `+(w.length?'Sieg: '+w.map(nm).join(', ')+'.':'Achtung: Es ist noch kein Gewinner eingetragen.')+' Danach sind die Einträge gesperrt.','Spiel beenden',()=>{act(()=>g.done=Date.now());location.hash='abend-'+ev.id;toast('Spiel beendet',true)});break}
+      case 'gamereopen':{const g=ev.games.find(x=>x.id===d.g);if(g)act(()=>delete g.done);break}
+      case 'reopen':{const E=S.evenings.find(x=>x.id===d.e);if(!E)break;ask('Abend vom '+fd(E.date)+' wieder öffnen, um etwas zu ändern?','Wieder öffnen',()=>act(()=>delete E.closed));break}
+      case 'bzcopy':{const ta=$('#bz-txt');const ok=()=>{$('#bzmsg').textContent='Kopiert.'};const fb=()=>{ta.select();try{document.execCommand('copy');ok()}catch(x){$('#bzmsg').textContent='Text ist markiert – jetzt kopieren.'}};try{navigator.clipboard.writeText(ta.value).then(ok,fb)}catch(x){fb()}break}
+      case 'undo':undo();break;
+      case 'pm':penM=d.m;render();setTimeout(()=>$('.sheet .in')?.focus?.(),0);break;
+      case 'pclose':penM=null;render();break;
+      case 'pclose-bg':if(e.target===b){penM=null;render()}break;
+      case 'goto':document.getElementById(d.id)?.scrollIntoView({behavior:'smooth'});break;
+      case 'sedit':statEdit=true;props=null;render();setTimeout(()=>$('#stat-t')?.focus(),0);break;
+      case 'scancel':statEdit=false;render();break;
+      case 'ssave':{const v=$('#stat-t').value;statEdit=false;act(()=>S.statuten=v);break}
+      case 'sfind':props=findPens(S.statuten);render();setTimeout(()=>$('#props')?.scrollIntoView({behavior:'smooth'}),30);break;
+      case 'sadopt':{const sel=props.filter(x=>x.on&&x.name.trim());if(!sel.length)break;act(()=>sel.forEach(x=>{const ex=S.pens.find(p=>p.name.toLowerCase()===x.name.trim().toLowerCase());if(ex){ex.price=x.price;ex.ref=x.ref}else S.pens.push({id:uid(),name:x.name.trim(),price:x.price,ref:x.ref,quick:false})}));const n=sel.length;props=null;setTimeout(()=>{const m=$('#smsg');if(m)m.textContent=n+' Strafen in den Strafenkatalog übernommen.'},20);break}
+      case 'dlgno':$('#dlg').classList.remove('open');confirmFn=null;break;
+      case 'dlgok':{$('#dlg').classList.remove('open');const f=confirmFn;confirmFn=null;f&&f();break}
+      case 'newev':newEv();break;
+      case 'go':if(d.e)location.hash='abend-'+d.e;break;
+      case 'mode':attMode=d.k;render();break;
+      case 'bksave':bkSave();break;
+      case 'bkload':bkLoad();break;
+      case 'attopen':attOpen=true;render();break;
+      case 'attclose':attOpen=false;render();break;
+      case 'att':{const md=future(ev)&&!['a','e',''].includes(attMode)?'a':attMode;if((ev.att[d.m]||'')===md)break;act(()=>{if(md)ev.att[d.m]=md;else delete ev.att[d.m]});break}
+      case 'allin':act(()=>S.members.filter(m=>m.active).forEach(m=>{if(!ev.att[m.id])ev.att[m.id]='a'}));break;
+      case 'minus':minus=!minus;render();break;
+      case 'tick':{const K=ev[d.k]=ev[d.k]||{};const c=((K[d.m]||{})[d.p])||0;const dl=d.d?+d.d:(minus?-1:1);if(dl<0&&!c)break;act(()=>{const o=K[d.m]=K[d.m]||{};o[d.p]=Math.max(0,c+dl);if(!o[d.p])delete o[d.p]});break}
+      case 'start':{const id=uid();act(()=>ev.games.push({id,type:d.t,scores:{},th:{}}));location.hash='spiel-'+id;break}
+      case 'mark':{const g=ev.games.find(x=>x.id===route()[1]),T=typ(g.type)||{};act(()=>{const a=Array.isArray(g.th[d.m])?g.th[d.m]:(g.th[d.m]=[]);const v=a[+d.i];a[+d.i]=v==null?1:v===1?2:v===2?0:null;if(!a.some(x=>x!=null))delete g.th[d.m];calc(g,T,d.m)});break}
+      case 'lad':{const g=ev.games.find(x=>x.id===route()[1]),T=typ(g.type)||{};act(()=>{const a=Array.isArray(g.th[d.m])?g.th[d.m]:(g.th[d.m]=[0,0]);if(d.h==='-1'){a[0]=Math.max(0,(T.throws||9)-1)}else{a[1]=(a[1]||0)+1;if(d.h==='1')a[0]=(a[0]||0)+1}calc(g,T,d.m)});break}
+      case 'win':{const g=ev.games.find(x=>x.id===route()[1]);act(()=>{const r=res(g);let w=Array.isArray(g.win)&&g.win.length?[...g.win]:[];if(!w.length&&r.w.length&&!r.w.includes(d.m)){w=[]}w=w.includes(d.m)?w.filter(x=>x!==d.m):[...w,d.m];if(w.length)g.win=w;else delete g.win});break}
+      case 'winauto':{const g=ev.games.find(x=>x.id===route()[1]);act(()=>delete g.win);break}
+      case 'fox':{const g=ev.games.find(x=>x.id===route()[1]);act(()=>{const cur=g.th[d.fx]==null?null:g.th[d.fx]==='-'?'-':'c';if(cur===d.c)delete g.th[d.fx];else g.th[d.fx]=d.c;foxCalc(g,S.members.filter(m=>isP(ev.att[m.id])||g.th[m.id]!=null||g.scores[m.id]!=null).map(m=>m.id))});break}
+      case 'given':{const G=S.evenings.find(x=>x.id===d.e);if(!G)break;const who=nm(d.k.split(':').pop()),on=!!(G.given||{})[d.k];ask(on?'Runde von '+who+' wieder auf „nicht gegeben“ setzen?':'Hat '+who+' die Runde gegeben?',on?'Zurücksetzen':'Ja, gegeben',()=>act(()=>{G.given=G.given||{};if(on)delete G.given[d.k];else G.given[d.k]=1}));break}
+      case 'stech':act(()=>ev.koenig=d.m);break;
+      case 'stechreset':act(()=>delete ev.koenig);break;
+      case 'giftopen':giftOpen={};render();break;
+      case 'giftpick':giftOpen={p:d.p};render();break;
+      case 'giftback':giftOpen={};render();break;
+      case 'giftclose':giftOpen=null;render();break;
+      case 'giftbg':if(e.target===b){giftOpen=null;render()}break;
+      case 'giftbook':{const G=giftOpen&&pen(giftOpen.p);if(!G||!ev)break;const pay=S.members.filter(m=>m.active&&m.id!==d.m);giftOpen=null;act(()=>pay.forEach(m=>{const o=ev.pen[m.id]=ev.pen[m.id]||{};o[G.id]=(o[G.id]||0)+1}));toast(G.name+': '+pay.length+' × '+eur(G.price)+' gebucht – '+nm(d.m)+' zahlt nicht');break}
+      case 'pumpopen':pumpOpen=true;render();break;
+      case 'pumpclose':pumpOpen=false;render();break;
+      case 'pumpbg':if(e.target===b){pumpOpen=false;render()}break;
+      case 'pump':{const P=S.pens.find(x=>x.pump)||S.pens.find(x=>x.name==='Pumpe');if(!P||!ev)break;pumpOpen=false;act(()=>{const o=ev.pen[d.m]=ev.pen[d.m]||{};o[P.id]=(o[P.id]||0)+1});toast('Pumpe für '+nm(d.m)+' eingetragen');break}
+      case 'toastundo':undo();$('#toast').classList.remove('on');break;
+      case 'cnt':{const g=ev.games.find(x=>x.id===route()[1]);const v=Math.max(0,(+g.scores[d.m]||0)+(+d.d));act(()=>{if(v===0&&d.d<0)delete g.scores[d.m];else g.scores[d.m]=v});break}
+      case 'stdgames':act(()=>GAMES.forEach(x=>{if(!S.types.some(t=>t.name===x[0]))S.types.push(mkType(x))}));break;
+      case 'delgame':ask('Dieses Spiel mit allen Ergebnissen löschen?','Löschen',()=>{act(()=>ev.games=ev.games.filter(g=>g.id!==d.g));location.hash='abend-'+ev.id});break;
+      case 'delev':ask('Den Abend vom '+fd(ev.date)+' komplett löschen?','Löschen',()=>{act(()=>S.evenings=S.evenings.filter(x=>x.id!==d.e));location.hash='abende'});break;
+      case 'payall':act(()=>S.pays.push({id:uid(),mid:d.m,date:today(),amt:+d.a,note:''}));break;
+      case 'delpay':act(()=>S.pays=S.pays.filter(p=>p.id!==d.p));break;
+      case 'delm':ask(nm(d.m)+' löschen? Einträge an alten Abenden werden dann nicht mehr gezählt. Besser: auf „nicht aktiv“ setzen.','Trotzdem löschen',()=>act(()=>S.members=S.members.filter(m=>m.id!==d.m)));break;
+      case 'delp':ask('Strafe „'+(pen(d.p)||{}).name+'“ aus dem Katalog löschen? Bisherige Einträge dieser Strafe zählen dann nicht mehr.','Löschen',()=>act(()=>S.pens=S.pens.filter(p=>p.id!==d.p)));break;
+      case 'deld':ask('Getränk „'+(drink(d.p)||{}).name+'“ löschen? Bisherige Striche dafür zählen dann nicht mehr.','Löschen',()=>act(()=>S.drinks=S.drinks.filter(x=>x.id!==d.p)));break;
+      case 'delt':ask('Spiel „'+(typ(d.t)||{}).name+'“ aus der Liste löschen? Bereits gespielte Runden bleiben, verlieren aber ihren Namen.','Löschen',()=>act(()=>S.types=S.types.filter(t=>t.id!==d.t)));break;
+      case 'copy':{const j=JSON.stringify(S);const done=()=>{$('#impmsg').textContent='Kopiert.'};try{navigator.clipboard.writeText(j).then(done,()=>{$('#imp').value=j;$('#imp').select();$('#impmsg').textContent='Text markiert – jetzt kopieren.'})}catch(x){$('#imp').value=j;$('#imp').select()}break}
+      case 'dl':if(D)D.save({filename:'kegelbuch-'+today()+'.json',data:JSON.stringify(S,null,1)}).catch(()=>{});break;
+      case 'imp':{let o;try{o=JSON.parse($('#imp').value)}catch(x){}if(!o||!Array.isArray(o.members)||!Array.isArray(o.evenings)){$('#impmsg').textContent='Das ist keine gültige Kegelbuch-Sicherung.';break}
+        ask('Sicherung einspielen? Alle aktuellen Daten werden ersetzt ('+o.evenings.length+' Abende, '+o.members.length+' Mitglieder).','Einspielen',()=>act(()=>{const rev=S.rev;S=Object.assign(seed(),{members:[],evenings:[],pays:[]},o,{rev,sample:false});if(!o.drinks)S.drinks=seed().drinks;S.evenings.forEach(e=>{e.drk=e.drk||{};e.pen=e.pen||{};e.att=e.att||{};e.games=e.games||[]})}));break}
+      case 'clear':ask('Alle Beispieldaten entfernen?','Entfernen',()=>act(()=>{S.members=[];S.evenings=[];S.pays=[];S.sample=false;S.club='Volle Pinne'}));break;
+    }
+  });
+  document.addEventListener('change',e=>{
+    const t=e.target,d=t.dataset,f=d.f;if(d.pr!=null){const x=props&&props[+d.pr];if(x&&d.k==='on')x.on=t.checked;return}if(!f)return;const ev=curEv();
+    if(f==='yr'){Y=t.value;render();return}
+    if(f==='rk'){RK=t.value;render();return}
+    if(ev&&(ev.closed||(route()[0]==='spiel'&&(ev.games.find(g=>g.id===route()[1])||{}).done))&&['date','note','time','thr','dig','gs','gsc','sc'].includes(f)){render();return}
+    act(()=>{switch(f){
+      case 'date':if(t.value)ev.date=t.value;break;
+      case 'note':ev.note=t.value.trim();break;
+      case 'time':ev.time=t.value.trim();break;
+      case 'thr':case 'dig':{const g=ev.games.find(x=>x.id===route()[1]),T=typ(g.type)||{};const a=Array.isArray(g.th[d.m])?g.th[d.m]:(g.th[d.m]=[]);const v=t.value.trim();a[+d.i]=v===''||isNaN(v)?null:Math.min(9,Math.max(0,parseInt(v,10)));if(!a.some(x=>x!=null))delete g.th[d.m];calc(g,T,d.m);break}
+      case 'gs':{const g=ev.games.find(x=>x.id===route()[1]),T=typ(g.type)||{};const a=Array.isArray(g.th[d.m])?g.th[d.m]:(g.th[d.m]=[]);const c=Array.isArray(a[+d.i])?a[+d.i]:(a[+d.i]=[null,null]);const v=t.value.trim();c[+d.j]=v===''||isNaN(v)?null:Math.min(9,Math.max(0,parseInt(v,10)));calc(g,T,d.m);break}
+      case 'gsc':{const g=ev.games.find(x=>x.id===route()[1]);const v=t.value.trim().replace(',','.');if(v===''||isNaN(v))delete g.scores[d.m];else g.scores[d.m]=+v;break}
+      case 'tkind':typ(d.t).kind=t.value;break;
+      case 'tthr':typ(d.t).throws=Math.max(1,Math.min(30,parseInt(t.value,10)||10));break;
+      case 'tsplit':typ(d.t).split=Math.max(0,parseInt(t.value,10)||0);break;
+      case 'tstep':typ(d.t).step=t.value.trim();break;
+      case 'trule':typ(d.t).rule=t.value.trim();break;
+      case 'sc':{const g=ev.games.find(x=>x.id===d.g);const v=t.value.trim().replace(',','.');if(v===''||isNaN(v))delete g.scores[d.m];else g.scores[d.m]=+v;break}
+      case 'club':S.club=t.value.trim()||'Volle Pinne';break;
+      case 'mname':if(t.value.trim())mem(d.m).name=t.value.trim();break;
+      case 'mact':mem(d.m).active=t.checked;break;
+      case 'mbday':if(t.value)mem(d.m).bday=t.value;else delete mem(d.m).bday;break;
+      case 'pref':pen(d.p).ref=t.value.trim();break;
+      case 'pround':pen(d.p).round=t.value.trim();break;
+      case 'pquick':pen(d.p).quick=t.checked;break;
+      case 'pname':if(t.value.trim())pen(d.p).name=t.value.trim();break;
+      case 'pprice':pen(d.p).price=Math.max(0,toC(t.value));break;
+      case 'dname':if(t.value.trim())drink(d.p).name=t.value.trim();break;
+      case 'dprice':drink(d.p).price=Math.max(0,toC(t.value));break;
+      case 'dk':S.drinkKasse=t.checked;break;
+      case 'lf':S.lateFee=Math.max(0,toC(t.value));break;
+      case 'af':S.absentFee=Math.max(0,toC(t.value));break;
+      case 'tname':if(t.value.trim())typ(d.t).name=t.value.trim();break;
+      case 'tlow':typ(d.t).low=t.checked;break;
+      case 'tfee':typ(d.t).fee=Math.max(0,toC(t.value));break;
+    }});
+  });
+  document.addEventListener('submit',e=>{
+    e.preventDefault();const f=e.target.dataset.form;
+    if(f==='addm'){const v=$('#new-m').value.trim();if(v)act(()=>S.members.push({id:uid(),name:v,active:true}));setTimeout(()=>$('#new-m')?.focus(),10)}
+    if(f==='addp'){const v=$('#new-p').value.trim();if(v)act(()=>S.pens.push({id:uid(),name:v,price:toC($('#new-pp').value),ref:'',quick:S.pens.filter(x=>x.quick).length<6}))}
+    if(f==='addd'){const v=$('#new-d').value.trim();if(v)act(()=>S.drinks.push({id:uid(),name:v,price:toC($('#new-dp').value)}))}
+    if(f==='serie'){const st=$('#s-date').value,wk=Math.max(1,parseInt($('#s-wk').value,10)||4),n=Math.min(60,Math.max(1,parseInt($('#s-n').value,10)||1)),tm=$('#s-time').value.trim();if(!st){$('#s-date').focus();return}const add=serie(st,wk,n,tm);if(tm)S.defTime=tm;act(()=>S.evenings.push(...add))}
+    if(f==='termin'){const v=$('#t-date').value;if(v)newTermin(v);else $('#t-date').focus()}
+    if(f==='addt'){const v=$('#new-t').value.trim();if(v)act(()=>S.types.push({id:uid(),name:v,kind:'points',throws:0,low:false,fee:0,rule:''}))}
+    if(f==='pay'){const a=toC($('#pay-a').value),m=$('#pay-m').value;if(a>0&&m)act(()=>S.pays.push({id:uid(),mid:m,date:$('#pay-d').value||today(),amt:a,note:''}));else $('#pay-a').focus()}
+  });
+  document.addEventListener('input',e=>{const t=e.target;if(t.id==='psearch'){const q=t.value.toLowerCase().trim();document.querySelectorAll('.prow').forEach(r=>r.hidden=!!q&&!r.dataset.q.includes(q));return}if(t.dataset.pr!=null&&props){const x=props[+t.dataset.pr];if(t.dataset.k==='on')x.on=t.checked;else if(t.dataset.k==='price')x.price=toC(t.value);else x[t.dataset.k]=t.value;return}if(!t.classList.contains('tw')&&t.dataset.f!=='gs')return;if(/^[0-9]$/.test(t.value)){const all=[...document.querySelectorAll(t.dataset.f==='gs'?'input[data-f=gs]':'input.tw')];const n=all[all.indexOf(t)+1];if(n){n.focus();n.select()}else t.blur()}else if(t.value.length>1)t.value=t.value.slice(-1)});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#dlg.open')){$('#dlg').classList.remove('open');confirmFn=null}});
+  addEventListener('pagehide',()=>{if(dirty)ls.set(KEY,JSON.stringify(S))});
+  const use=n=>window.claude&&window.claude.use?window.claude.use(n).catch(()=>null):Promise.resolve(null);
+  use('artifact').then(a=>{A=a;aReady=true;status();if(A&&dirty)schedule()});
+  use('downloads').then(x=>{D=x;const b=$('#dlbtn');if(b)b.hidden=!D});
+}
+start();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+}</script>
+</body>
+</html>
