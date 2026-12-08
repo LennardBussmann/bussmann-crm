@@ -2678,6 +2678,8 @@ async function viewMap(main) {
   const canEdit = () => tUser && (state.me.role === 'admin' || tUser === state.me.id);
   let saved = [];
   let savedSig = ''; // Stationen der geladenen Tour, um Änderungen zu erkennen
+  let onlyTour = false; // fertige Tour: alle anderen Kunden ausblenden
+  try { onlyTour = sessionStorage.getItem('tourOnly') === '1'; } catch { /* egal */ }
   const meta = await loadMeta();
   const others = state.users.filter((u) => u.active && u.id !== state.me.id);
   main.innerHTML = `
@@ -2696,7 +2698,8 @@ async function viewMap(main) {
       <div class="card mapcard"><div id="bigmap"></div><div class="map-legend" id="mp-legend"></div></div>
       <aside class="card tour"><div class="card-head"><h2>${icon('car')} <span id="tour-title">Tour</span></h2><span class="badge grey" id="tour-n">0</span></div>
         <div class="tour-saved"><label class="small muted">Benutzer</label><select id="tour-user"><option value="">– Benutzer wählen –</option>${state.users.filter((u) => u.active || u.id === state.me.id).map((u) => `<option value="${u.id}">${esc(u.name)}${u.id === state.me.id ? ' (ich)' : ''}</option>`).join('')}</select>
-          <label class="small muted" style="margin-top:6px">Touren</label><select id="tour-sel" title="Gespeicherte Touren"></select></div>
+          <label class="small muted" style="margin-top:6px">Touren</label><select id="tour-sel" title="Gespeicherte Touren"></select>
+          <label class="check small tour-only"><input type="checkbox" id="tour-only"> Nur Kunden der Tour auf der Karte zeigen</label></div>
         <div id="tour-list"></div>
         <div class="tour-foot"><a class="btn primary sm" id="tour-go" target="_blank" rel="noopener">${icon('pin')} Route in Google Maps</a><button class="btn sm" id="tour-save">${icon('check')} Speichern</button><button class="btn sm" id="tour-more" title="Weitere Aktionen">…</button></div>
       </aside>
@@ -2708,6 +2711,7 @@ async function viewMap(main) {
   Lf.tileLayer(...OSM).addTo(map);
   const layer = Lf.layerGroup().addTo(map);
   const tourLayer = Lf.layerGroup().addTo(map); // Tour-Stationen: nummerierte Markierung über dem Punkt
+  const marks = new Map(); // Kunden-ID -> Punkt auf der Karte
   let drawMarks = null;
   let firstFit = true; let timer = null; let lastPoints = [];
   const addrOf = (p) => [p.street, [p.zip, p.city].filter(Boolean).join(' ')].filter(Boolean).join(', ');
@@ -2808,6 +2812,10 @@ async function viewMap(main) {
   };
   drawMarks = () => {
     tourLayer.clearLayers();
+    // „Nur Kunden der Tour“: andere Punkte ausblenden (bei leerer Tour wird alles gezeigt)
+    const ids = new Set(tour.map((t) => t.id)); const only = onlyTour && tour.length > 0;
+    for (const [id, mk] of marks) { const show = !only || ids.has(id); if (show !== layer.hasLayer(mk)) { if (show) layer.addLayer(mk); else layer.removeLayer(mk); } }
+    const ob = $('#tour-only'); if (ob) { ob.checked = onlyTour; ob.disabled = !tour.length; }
     const byId = new Map(lastPoints.map((p) => [p.id, p]));
     tour.forEach((t, i) => {
       if (t.lat == null || t.lng == null) return;
@@ -2823,7 +2831,7 @@ async function viewMap(main) {
     const data = await api('/map?' + qs);
     if (!document.body.contains($('#bigmap'))) return;
     lastPoints = data.points;
-    layer.clearLayers(); legend();
+    layer.clearLayers(); marks.clear(); legend();
     for (const p of data.points) {
       const mk = Lf.circleMarker([p.lat, p.lng], { radius: 8, weight: 2, color: '#fff', fillColor: colorOf(p), fillOpacity: 0.95 });
       mk.bindTooltip(esc(custName(p)));
@@ -2844,6 +2852,7 @@ async function viewMap(main) {
           drawTour(); lbl();
         };
       });
+      marks.set(p.id, mk);
       mk.addTo(layer);
     }
     drawMarks();
@@ -2855,6 +2864,13 @@ async function viewMap(main) {
     if (data.pending) timer = setTimeout(() => { if (location.hash.startsWith('#/karte')) load().catch(() => {}); }, 15000);
   };
   const refit = () => { firstFit = true; return load(); };
+  $('#tour-only').onchange = (e) => {
+    onlyTour = e.target.checked;
+    try { sessionStorage.setItem('tourOnly', onlyTour ? '1' : ''); } catch { /* egal */ }
+    drawMarks();
+    const pts = tour.filter((t) => t.lat != null);
+    if (onlyTour && pts.length) map.fitBounds(pts.map((t) => [t.lat, t.lng]), { padding: [40, 40], maxZoom: 13 });
+  };
   $('#mp-q').oninput = debounce((e) => { st.q = e.target.value; refit(); }, 300);
   ['status', 'type', 'owner', 'contact', 'tag', 'extra'].forEach((k) => { $('#mp-' + k).onchange = (e) => { st[k] = e.target.value; refit(); }; });
   $('#mp-color').onchange = (e) => { st.color = e.target.value; load(); };
